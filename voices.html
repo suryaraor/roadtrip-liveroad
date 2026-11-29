@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Guide Voices · Roadtrip LiveRoad</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Trirong:wght@600;700&amp;family=Noto+Sans+Telugu:wght@400;600&amp;display=swap" rel="stylesheet">
+    <style>
+        :root { --bg: #efe6d6; --card: #fbf7ef; --ink: #1d2a24; --muted: #6b675d; --line: #e0d6c4; --green: #1f5f45; --orange: #e07a1f; }
+        * { box-sizing: border-box; }
+        body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 Inter, 'Noto Sans Telugu', system-ui, sans-serif; }
+        .wrap { max-width: 760px; margin: 0 auto; padding: 24px max(16px, env(safe-area-inset-left, 0px)) 48px max(16px, env(safe-area-inset-right, 0px)); }
+        header { background: var(--green); color: #fff; border-radius: 18px; padding: 20px 22px; border-bottom: 4px dashed #f2c94c; }
+        h1 { font-family: Trirong, Georgia, serif; font-size: 26px; margin: 0 0 4px; }
+        header p { margin: 0; opacity: .9; }
+        h2 { font-family: Trirong, Georgia, serif; font-size: 20px; margin: 28px 0 4px; }
+        .sub { color: var(--muted); margin: 0 0 12px; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+        .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+        .card b { font-size: 15px; }
+        .tag { font-size: 12px; font-weight: 600; color: var(--orange); text-transform: uppercase; letter-spacing: .05em; }
+        .card.pick { border: 2px solid var(--orange); }
+        audio { width: 100%; height: 40px; }
+        .tabs { display: flex; gap: 8px; margin: 8px 0 12px; }
+        .tabs button { border: 2px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 6px 14px; font: inherit; font-weight: 600; cursor: pointer; }
+        .tabs button[aria-pressed="true"] { background: var(--green); border-color: var(--green); color: #fff; }
+        .note p { margin: 0; color: var(--muted); font-size: 14px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+        .note.open p { -webkit-line-clamp: unset; }
+        .note button.more { align-self: flex-start; border: 0; background: none; color: var(--green); font: inherit; font-size: 13px; font-weight: 600; padding: 0; cursor: pointer; }
+        a { color: var(--green); }
+    </style>
+</head>
+<body>
+<div class="wrap">
+    <header>
+        <h1>Guide voices</h1>
+        <p>Every guide note, recorded offline with the open-source Piper neural voice. Tap play to listen.</p>
+    </header>
+
+    <h2>Compare the voices</h2>
+    <p class="sub">The same note in each voice. The highlighted ones are in the app now.</p>
+    <div class="grid" id="samples"></div>
+
+    <h2>All recorded notes</h2>
+    <p class="sub" id="count">Loading...</p>
+    <div class="tabs">
+        <button type="button" data-lang="te" aria-pressed="true">తెలుగు</button>
+        <button type="button" data-lang="en" aria-pressed="false">English</button>
+    </div>
+    <div class="grid" id="notes"></div>
+    <p class="sub" style="margin-top:24px"><a href="./">← Back to the app</a></p>
+</div>
+<script>
+    const SAMPLES = [
+        ['en_US-lessac-high', 'English', 'Lessac', true], ['en_US-ryan-high', 'English', 'Ryan', false],
+        ['te_IN-maya-medium', 'Telugu', 'Maya', true], ['te_IN-padmavathi-medium', 'Telugu', 'Padmavathi', false],
+        ['te_IN-venkatesh-medium', 'Telugu', 'Venkatesh', false]
+    ];
+    const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+    const player = (src) => { const a = el('audio'); a.controls = true; a.preload = 'none'; a.src = src; return a; };
+    // only one clip plays at a time
+    document.addEventListener('play', (ev) => document.querySelectorAll('audio').forEach((a) => { if (a !== ev.target) a.pause(); }), true);
+
+    const sg = document.getElementById('samples');
+    SAMPLES.forEach(([file, lang, name, inUse]) => {
+        const c = el('div', 'card' + (inUse ? ' pick' : ''));
+        c.append(el('span', 'tag', lang + (inUse ? ' · in the app' : '')), el('b', '', name), player(`audio/samples/${file}.mp3`));
+        sg.appendChild(c);
+    });
+
+    const data = {};
+    const get = (u) => fetch(u, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+    Promise.all(['en', 'te'].map(async (l) => { data[l] = { notes: await get(`notes-${l}.json`), idx: await get(`audio/${l}/index.json`) }; })).then(() => show('te'));
+
+    function show(lang) {
+        document.querySelectorAll('.tabs button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
+        const { notes, idx } = data[lang];
+        const ids = Object.keys(notes).filter((id) => idx[id] && idx[id].n === notes[id].length);
+        document.getElementById('count').textContent = `${ids.length} recorded notes in ${lang === 'te' ? 'Telugu' : 'English'}.`;
+        const g = document.getElementById('notes');
+        g.innerHTML = '';
+        ids.forEach((id) => {
+            const c = el('div', 'card note');
+            const p = el('p', '', notes[id]);
+            const more = el('button', 'more', lang === 'te' ? 'పూర్తిగా చదవండి' : 'Read all');
+            more.type = 'button';
+            more.onclick = () => { c.classList.toggle('open'); };
+            c.append(player(`audio/${lang}/${id}.mp3?h=${idx[id].h}`), p, more);
+            g.appendChild(c);
+        });
+    }
+    document.querySelectorAll('.tabs button').forEach((b) => { b.onclick = () => show(b.dataset.lang); });
+</script>
+</body>
+</html>
