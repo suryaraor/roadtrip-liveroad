@@ -97,11 +97,83 @@ const Voice = {
 
     // Phones only allow speech that starts from a tap. Call this from the tap, before any await.
     unlock() {
+        this.primeClip();
         if (!('speechSynthesis' in window)) return false;
         this.pick();
         try { speechSynthesis.resume(); } catch (e) { /* older browsers */ }
         Focus.prime();
         return true;
+    },
+
+    // ---- pre-recorded notes: a natural neural voice, made offline with Piper ----
+    clip: null,
+    cache: {},       // url -> blob URL, so the next few stops play even without signal
+
+    // One audio element, started once from a tap so the phone lets it play later on its own
+    primeClip() {
+        if (this.clip || typeof Audio === 'undefined') return;
+        try {
+            const a = new Audio();
+            a.setAttribute('playsinline', '');
+            a.preload = 'auto';
+            a.src = Focus.silentWav();
+            const p = a.play();
+            if (p && p.then) p.then(() => a.pause()).catch(() => {});
+            this.clip = a;
+        } catch (e) { this.clip = null; }
+    },
+
+    // Fetch the next stops' clips ahead of time (kept in memory, the latest dozen)
+    prefetch(urls) {
+        urls.filter((u) => u && !this.cache[u]).forEach((u) => {
+            this.cache[u] = 'loading';
+            fetch(u).then((r) => (r.ok ? r.blob() : null)).then((b) => {
+                if (!b) { delete this.cache[u]; return; }
+                this.cache[u] = URL.createObjectURL(b);
+                const keys = Object.keys(this.cache);
+                keys.slice(0, Math.max(0, keys.length - 12)).forEach((k) => { if (this.cache[k] !== 'loading') URL.revokeObjectURL(this.cache[k]); delete this.cache[k]; });
+            }).catch(() => { delete this.cache[u]; });
+        });
+    },
+
+    // A note: its recording when there is one, else the phone's voice. If the clip won't play, the voice reads it.
+    tell(n, onEnd) {
+        if (!n.audio || this.muted) return this.say(n.text, n.lang, n.en, onEnd);
+        this.primeClip();
+        const a = this.clip;
+        if (!a) return this.say(n.text, n.lang, n.en, onEnd);
+        const id = ++this.session;
+        if ('speechSynthesis' in window && (speechSynthesis.speaking || speechSynthesis.pending)) speechSynthesis.cancel();
+        clearTimeout(this.watchdog);
+        Focus.take();
+        this.speaking = true;
+        let over = false;
+        const end = (failed) => {
+            if (over || id !== this.session) return;
+            over = true;
+            clearTimeout(this.watchdog);
+            a.onended = a.onerror = null;
+            if (failed) { this.lastError = 'clip'; this.say(n.text, n.lang, n.en, onEnd); return; }
+            this.speaking = false;
+            Focus.release();
+            if (onEnd) setTimeout(onEnd, 0);
+        };
+        const c = this.cache[n.audio];
+        a.src = c && c !== 'loading' ? c : n.audio;
+        a.playbackRate = this.rate || 1;
+        try { a.preservesPitch = true; } catch (e) { /* older browsers */ }
+        a.onended = () => end(false);
+        a.onerror = () => end(true);
+        // no sound starting within 8 s (no signal, blocked): read it with the phone's voice instead
+        this.watchdog = setTimeout(() => { if (a.paused || a.currentTime === 0) { a.pause(); end(true); } }, 8000);
+        a.onplaying = () => {
+            clearTimeout(this.watchdog);
+            // and if it stalls part-way, give up a little after the clip should have ended
+            const left = isFinite(a.duration) ? (a.duration - a.currentTime) / (this.rate || 1) : 180;
+            this.watchdog = setTimeout(() => end(false), (left + 10) * 1000);
+        };
+        const p = a.play();
+        if (p && p.catch) p.catch(() => end(true));
     },
 
     // Speaks in Telugu when the phone has a Telugu voice; otherwise falls back to the English text
@@ -160,6 +232,7 @@ const Voice = {
         this.session++;
         this.speaking = false;
         clearTimeout(this.watchdog);
+        if (this.clip) { try { this.clip.pause(); } catch (e) { /* ignore */ } }
         if ('speechSynthesis' in window) speechSynthesis.cancel();
         Focus.release();
     },

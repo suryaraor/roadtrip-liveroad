@@ -978,7 +978,7 @@ function playPlace(p, replay) {
     D.current = p;
     showNow(p, n.text);
     if (!replay && !D.demo) pushProgress({ nowPlaying: p.id });
-    Voice.say(n.text, n.lang, n.en, () => {
+    Voice.tell(n, () => {
         if (D.current === p) D.current = null;
         if (!replay) markPlayed(p);
         renderDriveStatus();
@@ -1125,6 +1125,8 @@ async function addPlacesOnNewRoad(t, coords, startMi) {
 }
 
 function prefetchNotes() {
+    // the recordings for the next few stops, so they play even where there's no signal
+    Voice.prefetch(included().filter((p) => !D.done.has(p.id) && p.mile >= D.mile - 1).slice(0, 5).map((p) => noteFor(p).audio));
     if (!S.remote || !S.ai || !D.trip.synced) return;
     const ids = included().filter((p) => !p.note && !D.done.has(p.id) && p.mile >= D.mile - 1 && !D.prefetched.has(p.id))
         .slice(0, 8).map((p) => p.id);

@@ -112,7 +112,9 @@ function kindName(kind, english) {
 // further on the road (they replace the sheet's note). Re-read every 5 minutes, so an open page picks up
 // newly enriched notes without a reload.
 let NOTES_EN = {};
-let HIGHLIGHTS = {};   // a few words per stop for the "Next stop" bar: { id: { en, te } }
+let HIGHLIGHTS = {};
+// Pre-recorded notes (tools/render-voice.py): { en: { placeId: hash }, te: {...} } -> audio/<lang>/<id>.mp3
+let AUDIO = { en: {}, te: {} };   // a few words per stop for the "Next stop" bar: { id: { en, te } }
 
 // The bar under the map: next stop, its highlights in a few words, and how far along we are toward it
 // (from the last stop passed to the next one) with the miles still to go.
@@ -234,6 +236,7 @@ async function loadTeluguNotes(base) {
     try { NOTES_TE = (await get('notes-te.json')) || NOTES_TE; } catch (e) { /* offline: the Telugu template still works */ }
     try { NOTES_EN = (await get('notes-en.json')) || NOTES_EN; } catch (e) { /* none yet */ }
     try { HIGHLIGHTS = (await get('highlights.json')) || HIGHLIGHTS; } catch (e) { /* none yet */ }
+    for (const l of ['en', 'te']) { try { AUDIO[l] = (await get(`audio/${l}/index.json`)) || AUDIO[l]; } catch (e) { /* no recordings */ } }
     if (!loadTeluguNotes.timer) {
         loadTeluguNotes.timer = setInterval(() => {
             if (document.visibilityState === 'visible') loadTeluguNotes(base);
@@ -264,8 +267,14 @@ function teluguTemplate(p) {
 }
 
 // What the guide says for a stop, in the chosen language: { text, lang }
+// `audio` is the pre-recorded clip of exactly this note, when there is one
 function noteFor(p) {
+    // a clip counts only while the note is the one it was recorded from (an edited note waits for a new recording)
+    const clip = (l) => {
+        const c = AUDIO[l] && AUDIO[l][p.id], note = (l === 'te' ? NOTES_TE : NOTES_EN)[p.id];
+        return c && c.h && note && c.n === note.length ? `audio/${l}/${p.id}.mp3?h=${c.h}` : '';
+    };
     const en = NOTES_EN[p.id] || p.note || (typeof templateNote === 'function' ? templateNote(p) : p.name);
-    if (LANG !== 'te') return { text: en, lang: 'en', en };
-    return { text: NOTES_TE[p.id] || teluguTemplate(p), lang: 'te', en };
+    if (LANG !== 'te') return { text: en, lang: 'en', en, audio: NOTES_EN[p.id] ? clip('en') : '' };
+    return { text: NOTES_TE[p.id] || teluguTemplate(p), lang: 'te', en, audio: NOTES_TE[p.id] ? clip('te') : '' };
 }

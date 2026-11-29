@@ -38,6 +38,9 @@ Static web app (HTML/CSS/JS) with a Google Sheet as the backend through a Google
   - **Language:** Telugu or English, following the language setting.
   - **Sources:** [Open-Meteo](https://open-meteo.com) hourly forecast and [api.weather.gov](https://www.weather.gov/documentation/services-web-api) alerts. No keys needed. Alerts cover the US only.
   - **From the command line:** `node tools/weather-ahead.mjs --from "Indianapolis, IN" --to "Kansas City, MO" [--leave 2026-11-29T14:00] [--lang te] [--json]` prints the same summary, a mile-by-mile table and the hazards.
+- **Recorded voice:** each guide note in `notes-en.json` and `notes-te.json` is pre-recorded with [Piper](https://github.com/rhasspy/piper), an open-source neural voice that runs offline. The voices are `en_US-lessac-high` for English and `te_IN-maya-medium` for Telugu, saved as `audio/<lang>/<place id>.mp3`.
+  - **Playback:** the app plays the recording when there is one, and uses the phone's voice for anything else. It downloads the next 5 stops ahead of time, the speed slider still applies, and Telugu plays even on phones with no Telugu voice.
+  - **Re-recording:** `pip install piper-tts`, download the `.onnx` voices from [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices), then run `python tools/render-voice.py --voices <folder>`. It only re-records notes that changed. An edited note uses the phone's voice until it's re-recorded.
 - **Works offline on the road**: trips are cached on the phone, and the voice is the phone's own speech engine. Map tiles and new notes need a connection.
 
 ## Guide notes
