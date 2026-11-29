@@ -280,3 +280,56 @@ a { color: var(--green); }
 .lang-btn { gap: 2px; padding: 4px; }
 .lang-btn span { padding: 4px 8px; border-radius: 7px; color: var(--muted); }
 .lang-btn span.on { background: var(--green); color: #fff; }
+
+/* Weather ahead */
+.wx-card { margin: 8px 20px 4px; padding: 14px 16px; border-radius: 16px; background: var(--card); border: 2px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+.wx-card[hidden] { display: none; }
+.wx-head { display: flex; align-items: center; gap: 10px; }
+.wx-head h3 { font-size: 18px; display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+.wx-head h3 .ic { width: 20px; height: 20px; color: #1d6fa5; }
+.wx-updated { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.round-btn.small { width: 38px; height: 38px; }
+.round-btn.small:disabled { opacity: .5; }
+.wx-summary { font-size: 15px; line-height: 1.5; color: var(--ink-2); }
+.wx-alerts { display: flex; flex-direction: column; gap: 6px; }
+.wx-alerts:empty { display: none; }
+.wx-alert { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: 10px; font-size: 14px; font-weight: 600; background: var(--warn-soft); color: var(--warn); }
+.wx-alert.high { background: var(--red-soft); color: var(--red); }
+.wx-alert .ic { width: 18px; height: 18px; flex: none; margin-top: 1px; }
+.wx-timeline { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x proximity; }
+.wx-cell { flex: 0 0 76px; scroll-snap-align: start; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 4px; border-radius: 12px; background: var(--tile); border: 1px solid var(--line); text-align: center; }
+.wx-cell .ic { width: 22px; height: 22px; color: #c98a12; }
+.wx-cell.cloudy .ic, .wx-cell.partly .ic, .wx-cell.fog .ic { color: var(--muted); }
+.wx-cell.drizzle .ic, .wx-cell.rain .ic, .wx-cell.heavy .ic { color: #1d6fa5; }
+.wx-cell.snow .ic, .wx-cell.freezing .ic { color: #3b82c4; }
+.wx-cell.storm .ic { color: #6b3fa0; }
+.wx-cell.bad { border-color: var(--red); background: var(--red-soft); }
+.wx-time { font-size: 12px; font-weight: 600; color: var(--muted); }
+.wx-cell strong { font-size: 16px; }
+.wx-extra { font-size: 11px; color: var(--ink-2); line-height: 1.2; }
+.wx-place { font-size: 11px; color: var(--muted); line-height: 1.2; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.wx-note { font-size: 12px; color: var(--muted); }
+@media (max-width: 520px) { .wx-card { margin: 8px 16px 4px; } }
+
+/* Weather corridor: 3 towns behind, you, 3 towns ahead; rows are 2 h ago, now, +2 h, +4 h */
+.wx-transform { font-size: 15px; line-height: 1.55; color: var(--ink); }
+.wx-sub { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin-top: 4px; }
+.wx-grid-wrap { overflow-x: auto; padding-bottom: 4px; }
+.wx-grid { display: grid; grid-template-columns: 58px repeat(var(--cols, 7), minmax(54px, 1fr)); gap: 3px; min-width: max-content; font-size: 12px; }
+.wx-g-head { font-weight: 700; text-align: center; padding: 4px 2px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 90px; }
+.wx-g-head.behind { color: var(--muted); }
+.wx-g-head.here { color: #fff; background: var(--orange); border-radius: 8px; }
+.wx-g-label { color: var(--muted); font-weight: 600; display: flex; align-items: center; }
+.wx-g-cell { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 2px; border-radius: 8px; background: var(--tile); }
+.wx-g-cell .ic { width: 18px; height: 18px; color: #c98a12; }
+.wx-g-cell.behind { opacity: .8; }
+.wx-g-cell.here { background: var(--orange-soft); }
+.wx-g-cell.now { box-shadow: inset 0 0 0 1px var(--line); }
+.wx-g-cell.cloudy .ic, .wx-g-cell.partly .ic, .wx-g-cell.fog .ic { color: var(--muted); }
+.wx-g-cell.drizzle, .wx-g-cell.rain { background: #e4eff8; }
+.wx-g-cell.heavy, .wx-g-cell.storm { background: #cfe2f3; }
+.wx-g-cell.drizzle .ic, .wx-g-cell.rain .ic, .wx-g-cell.heavy .ic { color: #1d6fa5; }
+.wx-g-cell.snow, .wx-g-cell.freezing { background: #eaf2fb; }
+.wx-g-cell.snow .ic, .wx-g-cell.freezing .ic { color: #3b82c4; }
+.wx-g-cell.storm .ic { color: #6b3fa0; }
+.wx-g-cell.bad { box-shadow: inset 0 0 0 2px var(--red); }

@@ -17,6 +17,23 @@ Static web app (HTML/CSS/JS) with a Google Sheet as the backend through a Google
   - **Controls:** replay, skip and mute. Up next shows distances, and "Already heard" keeps a list you can replay.
   - **Mid-route starts:** stops already behind you are skipped quietly. The trip is marked done near the end, and progress (last mile, played stops) is saved to the sheet.
   - **Demo drive:** plays the trip without GPS, so you can try it at home.
+- **Weather ahead** (Drive tab, `weather.js`):
+  - **How the weather is changing around you (the main idea):** the panel looks at the 3 towns behind the car, the car's own spot and the 3 towns ahead, from 2 hours ago to 4 hours ahead.
+    - **Grid:** towns across, hours down, with your column highlighted, so you can see rain or cold moving along the road.
+    - **In words:** what each town had 2 hours ago, what it has now, and what it turns into. For example: "Ahead: Vandalia cloudy → heavy rain by 12 PM", "here: drizzle → heavier by 1 PM", "ahead gets 6° colder over the next 3 hours".
+    - **Moving weather:** when rain, snow, freezing air or strong gusts start town after town, the app works out the direction and speed. For example: "Strong gusts, coming toward you at about 20 mph: Vandalia ~5 PM → Greenville ~5 PM". It then says when you'll drive into it or out of it, and the guide speaks that about an hour ahead.
+  - **Timed forecast:** shows the forecast for each stretch of road at the hour you'll reach it, not the weather in each city right now. It checks points every 20–30 miles out to about 7 hours ahead. Arrival times come from your speed over the last 20 minutes, or the trip's average speed when you're parked.
+  - **Summary:** says how the weather changes along the way. For example: "Rain ends near St. Louis around 3:30 PM. Temperatures drop from 47° to 38° by Boonville." It also lists the hazards: icy roads (34°F or colder with rain or snow), snow, freezing rain, thunderstorms, heavy rain, gusts of 40 mph or more, thick fog, and National Weather Service warnings and advisories.
+  - **Automatic spoken alerts:** the guide says each alert before its next story and the phone vibrates.
+    - Warnings, ice, snow and storms: first when they're up to 4 hours ahead, again about 20 minutes before you reach them, and once more when you're in them.
+    - Heavy rain, wind, fog and advisories: about 90 minutes ahead.
+    - Rain starting: about 45 minutes ahead.
+    - Special Weather Statements: shown on screen only.
+    - Each alert is said once per stage, even after a reload.
+  - **Refresh:** every 10 minutes, after every 15 miles, or with the refresh button. Before you start, it shows what to expect if you leave now.
+  - **Language:** Telugu or English, following the language setting.
+  - **Sources:** [Open-Meteo](https://open-meteo.com) hourly forecast and [api.weather.gov](https://www.weather.gov/documentation/services-web-api) alerts. No keys needed. Alerts cover the US only.
+  - **From the command line:** `node tools/weather-ahead.mjs --from "Indianapolis, IN" --to "Kansas City, MO" [--leave 2026-11-29T14:00] [--lang te] [--json]` prints the same summary, a mile-by-mile table and the hazards.
 - **Works offline on the road**: trips are cached on the phone, and the voice is the phone's own speech engine. Map tiles and new notes need a connection.
 
 ## Guide notes

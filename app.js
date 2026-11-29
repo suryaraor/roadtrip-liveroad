@@ -621,6 +621,32 @@ function openDrive(id) {
     D.current = null;
     safeSet('rl_driveTrip', id);
     setView('drive');
+    Weather.start(wxContext());
+}
+
+// What weather.js needs to know about the drive
+function wxContext() {
+    return {
+        trip: () => D.trip,
+        mile: () => D.mile,
+        running: () => D.running && !D.demo,
+        pointAtMile: (m) => pointAt(D.route, m * M_PER_MI),
+        // the closest town or city to a mile on the road, for "near Effingham"
+        nameAt: (m) => {
+            const ps = included().filter((p) => ['city', 'town'].includes(p.kind));
+            let best = null;
+            ps.forEach((p) => { const d = Math.abs(p.mile - m); if (d < 15 && (!best || d < best.d)) best = { d, p }; });
+            if (!best) included().forEach((p) => { const d = Math.abs(p.mile - m); if (d < 6 && (!best || d < best.d)) best = { d, p }; });
+            return best ? best.p.name : '';
+        },
+        // towns and cities on the route (villages only fill gaps) and where the car is, for the weather corridor
+        corridor: () => ({
+            here: D.pos || pointAt(D.route, D.mile * M_PER_MI),
+            places: included().filter((p) => ['city', 'town', 'village'].includes(p.kind) && isFinite(p.lat))
+                .map((p) => ({ name: p.name, mile: p.mile, lat: p.lat, lng: p.lng, minor: p.kind === 'village' }))
+        }),
+        speak: () => pump()
+    };
 }
 
 function renderDrive() {
@@ -745,6 +771,7 @@ async function startDrive(demo) {
     Voice.say(hello, LANG, englishOf('hello', hv), () => { if (D.current === intro) D.current = null; pump(); });
     if (LANG === 'te' && !Voice.teVoice) setTimeout(() => showToast(T('noTeVoice')), 1500);
     keepAwake();
+    if (!demo) Weather.refresh(true);
     if (demo) {
         D.demoMile = D.mile;
         $('gpsBadge').textContent = 'Demo';
@@ -869,6 +896,7 @@ function onFix(lat, lng, accuracy, speed) {
     prefetchNotes();
     placeMarker();
     renderDriveStatus();
+    if (!D.demo) Weather.onMove(D.mile);
     pump();
     // Every 30 s, so anyone on the /watch link sees the car move
     if (!D.demo && Date.now() - D.lastPush > 30000) pushProgress({});
@@ -876,7 +904,10 @@ function onFix(lat, lng, accuracy, speed) {
 
 // Picks the next stop to talk about: the most interesting one that's still close
 function pump() {
-    if (D.current || !D.queue.length || !D.running) return;
+    if (D.current || !D.running) return;
+    const wx = Weather.take();
+    if (wx) { playWeather(wx); return; }
+    if (!D.queue.length) return;
     D.queue = D.queue.filter((p) => D.mile - p.mile < (kindInfo(p.kind).prio >= 4 ? 8 : 4));
     if (!D.queue.length) return;
     // Too many waiting: drop villages first
@@ -886,6 +917,17 @@ function pump() {
     }
     D.queue.sort((a, b) => a.mile - b.mile);
     playPlace(D.queue.shift());
+}
+
+// A spoken weather heads-up goes before the next story
+function playWeather(it) {
+    const item = { id: '_wx', name: T('wxAlertName'), kind: 'weather' };
+    D.current = item;
+    showNow(item, it.text);
+    Voice.say(it.text, LANG, it.en, () => {
+        if (D.current === item) D.current = null;
+        setTimeout(pump, 1200);
+    });
 }
 
 function playPlace(p, replay) {
@@ -903,9 +945,10 @@ function playPlace(p, replay) {
 }
 
 function showNow(p, text) {
-    const k = p.kind === 'intro' ? { one: T('guide'), icon: 'smile', color: '#e07a1f' } : kindInfo(p.kind);
+    const k = p.kind === 'intro' ? { one: T('guide'), icon: 'smile', color: '#e07a1f' }
+        : p.kind === 'weather' ? { one: T('wxHead'), icon: 'triangle-alert', color: '#b3261e' } : kindInfo(p.kind);
     $('nowCard').classList.remove('idle');
-    $('nowLabel').textContent = p.kind === 'intro' ? T('guide') : `${kindName(p.kind, k.one)}${p.mile !== undefined ? ` · ${T('mile', { m: miles(p.mile) })}` : ''}`;
+    $('nowLabel').textContent = p.kind === 'intro' ? T('guide') : p.kind === 'weather' ? T('wxHead') : `${kindName(p.kind, k.one)}${p.mile !== undefined ? ` · ${T('mile', { m: miles(p.mile) })}` : ''}`;
     $('nowName').textContent = p.name;
     $('nowText').textContent = text;
     const ic = $('nowIcon');
@@ -1128,8 +1171,9 @@ function init() {
     };
     $('testVoice').onclick = () => { Voice.unlock(); Voice.say(T('test'), LANG, STR.en.test); };
     $('langSelect').value = LANG;
-    $('langSelect').onchange = () => { setLang($('langSelect').value); renderTrips(); if (D.trip) renderDrive(); };
+    $('langSelect').onchange = () => { setLang($('langSelect').value); renderTrips(); if (D.trip) renderDrive(); Weather.render(); };
     $('shareDrive').onclick = () => { if (D.trip) shareLive(D.trip); };
+    $('wxRefresh').onclick = () => Weather.refresh(true);
 
     // Coming back to the app (screen on, tab switched back, signal back): re-take the screen lock, check GPS, and report in now
     const resume = () => {

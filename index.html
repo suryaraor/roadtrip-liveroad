@@ -171,6 +171,21 @@
                     </div>
                 </div>
 
+                <section id="wxCard" class="wx-card" hidden aria-live="polite">
+                    <div class="wx-head">
+                        <h3><svg class="ic"><use href="#i-cloud-sun"/></svg> <span data-i18n="wxHead">Weather ahead</span></h3>
+                        <span id="wxUpdated" class="wx-updated"></span>
+                        <button id="wxRefresh" class="round-btn small" type="button" aria-label="Refresh the weather"><svg class="ic"><use href="#i-refresh-cw"/></svg></button>
+                    </div>
+                    <p id="wxTransform" class="wx-transform"></p>
+                    <div class="wx-grid-wrap"><div id="wxCorridor" class="wx-grid" aria-label="Weather at the towns behind and ahead"></div></div>
+                    <h4 class="wx-sub" data-i18n="wxOnWay">On your way (at the time you get there)</h4>
+                    <p id="wxSummary" class="wx-summary"></p>
+                    <div id="wxAlerts" class="wx-alerts"></div>
+                    <div id="wxTimeline" class="wx-timeline"></div>
+                    <p class="wx-note" data-i18n="wxNote">How the weather is moving across the 3 towns behind and ahead of you, and the forecast for each stretch at the time you get there. Alerts are spoken automatically.</p>
+                </section>
+
                 <div class="mat-actions drive-actions">
                     <button id="startBtn" class="primary-btn big" type="button"><svg class="ic"><use href="#i-play"/></svg> Start the trip</button>
                     <button id="demoBtn" class="ghost-btn" type="button" data-i18n="demo"><svg class="ic"><use href="#i-car"/></svg> Demo drive (no GPS)</button>
@@ -192,11 +207,12 @@
     </div>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-    <script src="icons.js?v=2"></script>
+    <script src="icons.js?v=3"></script>
     <script src="common.js?v=1"></script>
     <script src="route.js?v=3"></script>
     <script src="guide.js?v=4"></script>
-    <script src="i18n.js?v=8"></script>
-    <script src="app.js?v=12"></script>
+    <script src="i18n.js?v=10"></script>
+    <script src="weather.js?v=2"></script>
+    <script src="app.js?v=14"></script>
 </body>
 </html>
