@@ -624,6 +624,47 @@ function openDrive(id) {
     Weather.start(wxContext());
 }
 
+// About half a mile: precise enough for the weather, not an exact spot
+const roundPos = (p) => [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100];
+
+// The phone's position now (a fresh GPS fix unless the drive's own is under a minute old), on the route
+function whereNow() {
+    const snap = (p) => ({ mile: nearestOnRoute(D.route, p).along / M_PER_MI, here: roundPos(p) });
+    if (D.demo) return Promise.resolve(null);
+    if (D.running && D.pos && Date.now() - (D.lastFix || 0) < 60e3) return Promise.resolve(snap(D.pos));
+    return new Promise((resolve) => {
+        if (!navigator.geolocation) { resolve(D.pos ? snap(D.pos) : null); return; }
+        navigator.geolocation.getCurrentPosition((pos) => resolve(snap([pos.coords.latitude, pos.coords.longitude])),
+            () => resolve(D.pos ? snap(D.pos) : null), { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
+    });
+}
+
+// "Tell me the weather ahead": where we are now, the towns around us, and a spoken briefing
+async function weatherBriefing() {
+    if (!D.trip || !D.route) return;
+    Voice.unlock(); // phones only allow speech that starts from a tap
+    const btns = [$('wxSpeak'), $('wxSpeak2')];
+    if (btns[0].disabled) return;
+    btns.forEach((b) => { b.disabled = true; b.classList.add('busy'); });
+    $('wxSpeakLabel').textContent = T('wxBriefing');
+    try {
+        const b = await Weather.briefing(await whereNow());
+        if (!b || !b.text) { showToast(T('wxNoBrief')); return; }
+        // it was asked for, so it plays now; a story it interrupts plays right after
+        const c = D.current;
+        if (c) {
+            Voice.stop();
+            if (c.id && c.id[0] !== '_' && !D.done.has(c.id)) D.queue.unshift(c);
+            D.current = null;
+        }
+        if (Voice.muted) { Voice.muted = false; renderStartBtn(); }
+        playWeather({ text: b.text, en: b.en, brief: true });
+    } finally {
+        btns.forEach((b) => { b.disabled = false; b.classList.remove('busy'); });
+        $('wxSpeakLabel').textContent = T('wxSpeak');
+    }
+}
+
 // What weather.js needs to know about the drive
 function wxContext() {
     return {
@@ -641,11 +682,13 @@ function wxContext() {
         },
         // towns and cities on the route (villages only fill gaps) and where the car is, for the weather corridor
         corridor: () => ({
-            here: D.pos || pointAt(D.route, D.mile * M_PER_MI),
+            here: roundPos(D.pos || pointAt(D.route, D.mile * M_PER_MI)),
             places: included().filter((p) => ['city', 'town', 'village'].includes(p.kind) && isFinite(p.lat))
                 .map((p) => ({ name: p.name, mile: p.mile, lat: p.lat, lng: p.lng, minor: p.kind === 'village' }))
         }),
-        speak: () => pump()
+        speak: () => pump(),
+        // Claude writes the spoken briefing through the sheet's backend (needs the API key there)
+        writeBrief: (facts, lang) => (S.remote && S.ai ? apiPost('wxbrief', { facts, lang }).then((r) => r.text || '') : Promise.resolve(''))
     };
 }
 
@@ -921,7 +964,7 @@ function pump() {
 
 // A spoken weather heads-up goes before the next story
 function playWeather(it) {
-    const item = { id: '_wx', name: T('wxAlertName'), kind: 'weather' };
+    const item = { id: '_wx', name: T(it.brief ? 'wxBriefName' : 'wxAlertName'), kind: 'weather', brief: !!it.brief };
     D.current = item;
     showNow(item, it.text);
     Voice.say(it.text, LANG, it.en, () => {
@@ -946,7 +989,7 @@ function playPlace(p, replay) {
 
 function showNow(p, text) {
     const k = p.kind === 'intro' ? { one: T('guide'), icon: 'smile', color: '#e07a1f' }
-        : p.kind === 'weather' ? { one: T('wxHead'), icon: 'triangle-alert', color: '#b3261e' } : kindInfo(p.kind);
+        : p.kind === 'weather' ? { one: T('wxHead'), icon: p.brief ? 'cloud-sun' : 'triangle-alert', color: p.brief ? '#1d6fa5' : '#b3261e' } : kindInfo(p.kind);
     $('nowCard').classList.remove('idle');
     $('nowLabel').textContent = p.kind === 'intro' ? T('guide') : p.kind === 'weather' ? T('wxHead') : `${kindName(p.kind, k.one)}${p.mile !== undefined ? ` · ${T('mile', { m: miles(p.mile) })}` : ''}`;
     $('nowName').textContent = p.name;
@@ -1174,6 +1217,8 @@ function init() {
     $('langSelect').onchange = () => { setLang($('langSelect').value); renderTrips(); if (D.trip) renderDrive(); Weather.render(); };
     $('shareDrive').onclick = () => { if (D.trip) shareLive(D.trip); };
     $('wxRefresh').onclick = () => Weather.refresh(true);
+    $('wxSpeak').onclick = weatherBriefing;
+    $('wxSpeak2').onclick = weatherBriefing;
 
     // Coming back to the app (screen on, tab switched back, signal back): re-take the screen lock, check GPS, and report in now
     const resume = () => {

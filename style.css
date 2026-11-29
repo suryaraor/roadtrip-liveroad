@@ -333,3 +333,11 @@ a { color: var(--green); }
 .wx-g-cell.snow .ic, .wx-g-cell.freezing .ic { color: #3b82c4; }
 .wx-g-cell.storm .ic { color: #6b3fa0; }
 .wx-g-cell.bad { box-shadow: inset 0 0 0 2px var(--red); }
+
+/* "Tell me the weather ahead" */
+.wx-speak { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 52px; padding: 12px 18px; border: 0; border-radius: 999px; background: var(--orange); color: #fff; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
+.wx-speak .ic { width: 22px; height: 22px; }
+.wx-speak:disabled { opacity: .75; cursor: progress; }
+.wx-speak.busy .ic, .wx-speak-round.busy .ic { animation: wx-pulse 1s ease-in-out infinite; }
+.wx-speak-round { color: #1d6fa5; }
+@keyframes wx-pulse { 50% { opacity: .35; } }

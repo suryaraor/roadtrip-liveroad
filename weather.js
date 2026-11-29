@@ -525,7 +525,226 @@
         return out;
     }
 
-    root.WX = { corridorPick, fetchSeries, fronts, transform, frontAnnouncements, at, CW, sample, fetchForecast, fetchAlerts, hazards, summarize, announcements, hazardWords, hourText, classify, COND_ICON, WS, MI };
+    // ---- spoken briefing, when someone taps "Tell me the weather" ----
+    const BW = {
+        en: {
+            state: { clear: 'clear', partly: 'partly cloudy', cloudy: 'cloudy', fog: 'foggy', drizzle: 'drizzling', rain: 'raining',
+                heavy: 'raining hard', freezing: 'freezing rain out there', snow: 'snowing', storm: 'stormy' },
+            noun: { drizzle: 'drizzle', rain: 'rain', heavy: 'heavy rain', freezing: 'freezing rain', snow: 'snow', storm: 'thunderstorms' },
+            ev: { wet: 'Rain', dry: 'The clearing', snow: 'Snow', freeze: 'Freezing air', wind: 'A band of strong gusts' },
+            open: "Here's the weather around us.",
+            now: "Right now near {p} it's {c}, {t} degrees.",
+            nowHere: "Right now it's {c}, {t} degrees.",
+            was: 'A couple of hours ago it was {c}.',
+            behindWet: 'Behind us, {l} {v} getting {c}.',
+            behindDry: "Behind us it's already dry.",
+            aheadWet: 'Up ahead, {c} starts in {p} around {h}.',
+            aheadDry: 'Up ahead, it dries out in {p} around {h}.',
+            heavier: "And it'll come down harder here around {h}.",
+            meet: '{e} is moving toward us at about {s} miles an hour, so we should drive into it in about {n} minutes, near {p}.',
+            same: "{e} is moving the same way we are, at about {s} miles an hour. We'll catch up with it in about {n} minutes, near {p}.",
+            catches: "{e} is coming up behind us at about {s} miles an hour and should reach us in about {n} minutes.",
+            out: 'We should drive out of the rain in about {n} minutes, near {p}.',
+            moving: '{e} is moving {d} at about {s} miles an hour, reaching {p} around {h}.',
+            toward: 'toward us', sameWay: "the same way we're going",
+            wide: '{e} should start pretty much everywhere around {h}.',
+            routeDry: 'Further on, it should dry out near {p} around {h}.',
+            routeWet: 'Further on, expect {c} near {p} around {h}.',
+            colder: "It'll get colder as we go, down to about {b} degrees by {p}.",
+            warmer: 'It warms up as we go, to about {b} degrees by {p}.',
+            warn: {
+                icy: 'Roads could get icy near {p} around {h}, with temperatures near {t}. Slow down there.',
+                snow: 'Snow is possible near {p} around {h}, so give yourself extra room.',
+                freezing: 'Freezing rain is possible near {p} around {h}. Take that stretch slowly.',
+                storm: 'Thunderstorms are possible near {p} around {h}.',
+                heavy: 'Expect heavy rain near {p} around {h}, so leave extra room.',
+                wind: 'Gusts could hit {g} miles an hour near {p} around {h}. Keep both hands on the wheel.',
+                fog: 'Watch for thick fog near {p} around {h}.',
+                nws: "There's a {e} near {p}{u}.", until: ' until {h}'
+            },
+            calm: 'Nothing to worry about on the road ahead.',
+            close: 'Take it easy out there.',
+            and: ' and ', is: 'is', are: 'are', mile: 'mile {m}'
+        },
+        te: {
+            noun: { drizzle: 'చిరుజల్లులు', rain: 'వర్షం', heavy: 'భారీ వర్షం', freezing: 'గడ్డకట్టే వర్షం', snow: 'మంచు', storm: 'ఉరుములతో వర్షం' },
+            ev: { wet: 'వర్షం', dry: 'వర్షం తెరిపి', snow: 'మంచు', freeze: 'గడ్డకట్టే చలి', wind: 'బలమైన గాలి' },
+            open: 'మన చుట్టూ వాతావరణం ఇలా ఉంది.',
+            now: 'ఇప్పుడు {p} దగ్గర {c}, {t} డిగ్రీలు.',
+            nowHere: 'ఇప్పుడు ఇక్కడ {c}, {t} డిగ్రీలు.',
+            was: 'రెండు గంటల క్రితం {c} ఉండేది.',
+            behindWet: 'మన వెనక {l} దగ్గర ఇప్పుడు {c}.',
+            behindDry: 'మన వెనక ఇప్పటికే పొడిగా ఉంది.',
+            aheadWet: 'ముందు {p} దగ్గర సుమారు {h}కి {c} మొదలవుతుంది.',
+            aheadDry: 'ముందు {p} దగ్గర సుమారు {h}కి వర్షం తగ్గుతుంది.',
+            heavier: 'ఇక్కడ సుమారు {h}కి వర్షం ఇంకా ఎక్కువవుతుంది.',
+            meet: '{e} గంటకు సుమారు {s} మైళ్ల వేగంతో మన వైపు వస్తోంది. సుమారు {n} నిమిషాల్లో {p} దగ్గర మనం దానిలోకి చేరుతాం.',
+            same: '{e} మనం వెళ్తున్న దిశలోనే గంటకు సుమారు {s} మైళ్ల వేగంతో కదులుతోంది. సుమారు {n} నిమిషాల్లో {p} దగ్గర దాన్ని అందుకుంటాం.',
+            catches: '{e} వెనక నుంచి గంటకు సుమారు {s} మైళ్ల వేగంతో వస్తోంది. సుమారు {n} నిమిషాల్లో మనల్ని చేరుతుంది.',
+            out: 'సుమారు {n} నిమిషాల్లో {p} దగ్గర వర్షం నుంచి బయటపడతాం.',
+            moving: '{e} గంటకు సుమారు {s} మైళ్ల వేగంతో {d} కదులుతోంది, సుమారు {h}కి {p} చేరుతుంది.',
+            toward: 'మన వైపు', sameWay: 'మనం వెళ్తున్న దిశలోనే',
+            wide: 'సుమారు {h}కి దాదాపు అన్ని చోట్లా {e} మొదలవుతుంది.',
+            routeDry: 'ఆ తర్వాత {p} దగ్గర సుమారు {h}కి వర్షం తగ్గుతుంది.',
+            routeWet: 'ఆ తర్వాత {p} దగ్గర సుమారు {h}కి {c} ఉంటుంది.',
+            colder: 'వెళ్తున్న కొద్దీ చలి పెరుగుతుంది, {p} చేరేసరికి సుమారు {b} డిగ్రీలు.',
+            warmer: 'వెళ్తున్న కొద్దీ కొంచెం వేడెక్కుతుంది, {p} చేరేసరికి సుమారు {b} డిగ్రీలు.',
+            warn: {
+                icy: 'జాగ్రత్త: {p} దగ్గర సుమారు {h}కి రోడ్డు మీద మంచు గడ్డకట్టొచ్చు, ఉష్ణోగ్రత {t} డిగ్రీలు. అక్కడ వేగం తగ్గించండి.',
+                snow: 'జాగ్రత్త: {p} దగ్గర సుమారు {h}కి మంచు కురవొచ్చు.',
+                freezing: 'జాగ్రత్త: {p} దగ్గర సుమారు {h}కి గడ్డకట్టే వర్షం పడొచ్చు. ఆ దారిలో నెమ్మదిగా వెళ్దాం.',
+                storm: 'జాగ్రత్త: {p} దగ్గర సుమారు {h}కి ఉరుములతో వర్షం పడొచ్చు.',
+                heavy: '{p} దగ్గర సుమారు {h}కి భారీ వర్షం. ముందు కారుకి దూరం ఉంచండి.',
+                wind: '{p} దగ్గర సుమారు {h}కి గంటకు {g} మైళ్ల వరకు గాలులు వీస్తాయి. స్టీరింగ్ గట్టిగా పట్టుకోండి.',
+                fog: '{p} దగ్గర సుమారు {h}కి దట్టమైన పొగమంచు ఉండొచ్చు.',
+                nws: '{p} దగ్గర {e} ఉంది{u}.', until: ', {h} వరకు'
+            },
+            calm: 'ముందు దారిలో ఇబ్బంది ఏమీ లేదు.',
+            close: 'జాగ్రత్తగా వెళ్దాం.',
+            and: ', ', is: '', are: '', mile: '{m}వ మైలు'
+        }
+    };
+
+    // A natural, spoken briefing built from the corridor, the route forecast and the hazards
+    function brief(L, nowMs, mph, lang, nameAt) {
+        const B = BW[lang] || BW.en, W = words(lang);
+        const te = lang === 'te';
+        const state = (c) => (te ? W.cond[c] : B.state[c]);
+        const noun = (c) => B.noun[c] || (te ? W.cond[c] : W.cond[c].toLowerCase());
+        let hr = (ms) => hourText(ms, lang);
+        if (!te) hr = (ms) => hourText(ms, 'en').replace(/^12 PM$/, 'noon').replace(/^12 AM$/, 'midnight').replace(/ (AM|PM)$/, (m) => (m === ' PM' ? ' in the afternoon' : ' in the morning'))
+            .replace(/(\d+(?::\d+)?) in the afternoon/, (m, h) => (parseInt(h, 10) >= 6 && parseInt(h, 10) < 12 ? `${h} this evening` : m));
+        const nm = (m) => (nameAt && nameAt(m)) || fill(B.mile, { m: Math.round(m) });
+        const isWet = (c) => WET.has(c);
+        const out = [B.open];
+        const cor = L.cor || [];
+        const here = cor.find((p) => p.side === 'here');
+        const hn = here && at(here, nowMs);
+        const first = (L.pts || []).find((p) => p.wx);
+        const nowC = hn ? hn.cond : first && first.cond;
+        const nowT = hn ? hn.temp : first && first.wx.temp;
+        if (nowC && nowT !== null && nowT !== undefined) {
+            const place = nameAt && nameAt(L.mile);
+            out.push(fill(place ? B.now : B.nowHere, { p: place, c: state(nowC), t: Math.round(nowT) }));
+        }
+        const h2 = here && at(here, nowMs - 2 * 3600e3);
+        if (h2 && nowC && isWet(h2.cond) !== isWet(nowC)) out.push(fill(B.was, { c: state(h2.cond) }));
+
+        // behind: who's wet now (only news when it differs from here)
+        const behind = cor.filter((p) => p.side === 'behind');
+        const wetBehind = behind.filter((p) => { const h = at(p, nowMs); return h && isWet(h.cond); });
+        if (wetBehind.length && !isWet(nowC)) {
+            const worst = wetBehind.map((p) => at(p, nowMs).cond).sort((a, b) => ['drizzle', 'rain', 'heavy', 'snow', 'freezing', 'storm'].indexOf(b) - ['drizzle', 'rain', 'heavy', 'snow', 'freezing', 'storm'].indexOf(a))[0];
+            const names = wetBehind.slice(0, 2).map((p) => String(p.name).split(',')[0]);
+            out.push(fill(B.behindWet, { l: names.join(B.and), v: names.length > 1 ? B.are : B.is, c: noun(worst) }).replace(/ {2,}/g, ' '));
+        } else if (behind.length && isWet(nowC) && !wetBehind.length) out.push(B.behindDry);
+
+        // what's moving
+        const fr = L.fr || [];
+        const moving = fr.filter((f) => !f.wide);
+        const said = new Set();
+        moving.forEach((f) => {
+            if (f.ev === 'dry' && !isWet(nowC)) return;
+            const e = B.ev[f.ev];
+            if (f.meet) {
+                const n = Math.max(5, Math.round((f.meet.t - nowMs) / 60e3 / 5) * 5);
+                const p = nm(f.meet.mile);
+                out.push(f.ev === 'dry' ? fill(B.out, { n, p }) : fill(f.meet.catches ? B.catches : f.dir === 'same' ? B.same : B.meet, { e, s: f.speed, n, p }));
+            } else {
+                // with no meeting time, only worth saying while it's still headed for a town ahead of us
+                const nx = f.trail.find((x) => !x.here && x.t > nowMs && x.mile > L.mile);
+                if (!nx) return;
+                out.push(fill(B.moving, { e, s: f.speed, d: f.dir === 'same' ? B.sameWay : B.toward, p: nx.here ? (te ? 'మన దగ్గర' : 'us') : String(nx.name).split(',')[0], h: hr(nx.t) }));
+            }
+            said.add(f.ev);
+        });
+        fr.filter((f) => f.wide && !said.has(f.ev) && (f.ev !== 'dry' || isWet(nowC))).slice(0, 1).forEach((f) => { out.push(fill(B.wide, { e: B.ev[f.ev], h: hr(f.t) })); said.add(f.ev); });
+
+        // ahead: the nearest town where rain starts or stops in the next 4 hours (unless a moving band already said it)
+        if (!said.has('wet') && !said.has('dry')) {
+            const ahead = cor.filter((p) => p.side === 'ahead');
+            for (const p of ahead) {
+                const h0 = at(p, nowMs);
+                if (!h0) continue;
+                let hit = null;
+                for (let k = 1; k <= 4 && !hit; k++) {
+                    const hk = at(p, nowMs + k * 3600e3), hn2 = at(p, nowMs + (k + 1) * 3600e3);
+                    if (hk && isWet(hk.cond) !== isWet(h0.cond) && (!hn2 || isWet(hn2.cond) === isWet(hk.cond))) hit = hk;
+                }
+                if (hit) { out.push(fill(isWet(hit.cond) ? B.aheadWet : B.aheadDry, { c: noun(hit.cond), p: String(p.name).split(',')[0], h: hr(hit.t) })); said.add('ahead'); break; }
+            }
+        }
+        // heavier right here
+        if (hn && ['drizzle', 'rain'].includes(hn.cond)) {
+            for (let k = 1; k <= 3; k++) { const hk = at(here, nowMs + k * 3600e3); if (hk && ['heavy', 'storm'].includes(hk.cond)) { out.push(fill(B.heavier, { h: hr(hk.t) })); break; } }
+        }
+
+        // further along the route, at the time we get there
+        const wx = (L.pts || []).filter((p) => p.wx);
+        if (wx.length > 2 && !said.has('ahead')) {
+            const far = wx.filter((p) => p.mile - L.mile > 25);
+            const w0 = isWet(wx[0].cond);
+            const k = far.findIndex((p, i) => isWet(p.cond) !== w0 && (i === far.length - 1 || isWet(far[i + 1].cond) === isWet(p.cond)));
+            if (k >= 0 && !(said.has('wet') && !w0) && !(said.has('dry') && w0)) {
+                const p = far[k];
+                out.push(fill(w0 ? B.routeDry : B.routeWet, { c: noun(p.cond), p: nm(p.mile), h: hr(p.eta) }));
+            }
+            const t0 = wx[0].wx.temp;
+            const lo = wx.reduce((a, b) => (b.wx.temp < a.wx.temp ? b : a)), hi = wx.reduce((a, b) => (b.wx.temp > a.wx.temp ? b : a));
+            if (t0 !== null && t0 - lo.wx.temp >= 6) out.push(fill(B.colder, { b: Math.round(lo.wx.temp), p: nm(lo.mile) }));
+            else if (t0 !== null && hi.wx.temp - t0 >= 6) out.push(fill(B.warmer, { b: Math.round(hi.wx.temp), p: nm(hi.mile) }));
+        }
+
+        // warnings: the serious ones first, at most two
+        const RANKL = { high: 0, mid: 1 };
+        const warn = (L.hz || []).filter((h) => h.level !== 'low').sort((a, b) => RANKL[a.level] - RANKL[b.level] || a.mile - b.mile).slice(0, 2);
+        warn.forEach((h) => {
+            const p = h.mile - L.mile < 3 ? (te ? 'ఇక్కడ' : 'here') : nm(h.mile);
+            if (h.type === 'nws') {
+                const e = te ? (NWS_TE[h.event] || h.event) : h.event.toLowerCase();
+                out.push(fill(B.warn.nws, { e, p, u: h.to && h.to !== Infinity ? fill(B.warn.until, { h: hr(h.to) }) : '' }).replace(/near here/, 'right here'));
+            } else {
+                out.push(fill(B.warn[h.type] || B.warn.heavy, { p, h: hr(h.eta), t: h.temp, g: h.gust }).replace(/near here around [^,.]+/, 'right here'));
+            }
+        });
+        const changed = out.length > 3;
+        out.push(warn.length ? B.close : changed ? '' : B.calm);
+        return out.filter(Boolean).join(' ').replace(/\s+/g, ' ').trim();
+    }
+
+    // The same facts in plain terms, for Claude to turn into a briefing (town names only, no coordinates)
+    function facts(L, nowMs, mph, nameAt) {
+        const W = WS.en;
+        const t = (ms) => hourText(ms, 'en');
+        const nm = (m) => (nameAt && nameAt(m)) || `mile ${Math.round(m)}`;
+        const view = (p) => {
+            const o = {};
+            [[-2, '2 hours ago'], [0, 'now'], [1, 'in 1 hour'], [2, 'in 2 hours'], [4, 'in 4 hours']].forEach(([k, label]) => {
+                const h = at(p, nowMs + k * 3600e3);
+                if (h) o[label] = `${W.cond[h.cond].toLowerCase()}, ${Math.round(h.temp)} degrees, ${h.pop}% chance of rain${h.gust >= 30 ? `, gusts ${Math.round(h.gust)} mph` : ''}`;
+            });
+            return o;
+        };
+        const cor = L.cor || [];
+        const EVN = { wet: 'rain', dry: 'clearing skies', snow: 'snow', freeze: 'freezing temperatures', wind: 'strong gusts over 40 mph' };
+        return {
+            time_now: new Date(nowMs).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }),
+            we_are_near: nm(L.mile),
+            our_speed_mph: Math.round(mph),
+            right_here: cor.find((p) => p.side === 'here') ? view(cor.find((p) => p.side === 'here')) : {},
+            towns_behind_us: cor.filter((p) => p.side === 'behind').map((p) => ({ town: String(p.name).split(',')[0], miles_behind: Math.round(L.mile - p.mile), weather: view(p) })),
+            towns_ahead: cor.filter((p) => p.side === 'ahead').map((p) => ({ town: String(p.name).split(',')[0], miles_ahead: Math.round(p.mile - L.mile), we_get_there_in_minutes: Math.round(((p.mile - L.mile) / mph) * 60), weather: view(p) })),
+            weather_on_the_move: (L.fr || []).map((f) => (f.wide ? { what: EVN[f.ev], starts_almost_everywhere_around: t(f.t) } : {
+                what: EVN[f.ev], moving: f.dir === 'same' ? 'the same way we are driving' : 'toward us', speed_mph: f.speed,
+                reaches: f.trail.map((x) => `${x.here ? 'our spot' : String(x.name).split(',')[0]} around ${t(x.t)}`),
+                we_meet_it: f.meet ? { in_minutes: Math.round((f.meet.t - nowMs) / 60e3), near: nm(f.meet.mile), it_catches_us_from_behind: !!f.meet.catches } : null
+            })),
+            later_on_the_route_at_the_time_we_get_there: summarize(L.pts || [], L.hz || [], 'en', nameAt),
+            warnings: (L.hz || []).filter((h) => h.level !== 'low').map((h) => ({ what: hazardWords(h, 'en'), near: nm(h.mile), when_we_get_there: t(h.eta), level: h.level }))
+        };
+    }
+
+    root.WX = { brief, facts, corridorPick, fetchSeries, fronts, transform, frontAnnouncements, at, CW, sample, fetchForecast, fetchAlerts, hazards, summarize, announcements, hazardWords, hourText, classify, COND_ICON, WS, MI };
 })(typeof window !== 'undefined' ? window : globalThis);
 
 // ---------- In the app ----------
@@ -576,20 +795,21 @@ if (typeof window !== 'undefined') {
             else this.check();
         },
 
-        async refresh(force) {
+        async refresh(force, over) {
             const c = this.ctx;
             const t = c && c.trip();
             if (!t || this.busy || !t.miles) return;
             if (!force && typeof navigator !== 'undefined' && navigator.onLine === false) return;
             this.busy = true;
             this.render();
-            const mile = c.mile();
+            const mile = over && isFinite(over.mile) ? over.mile : c.mile();
             try {
                 const pts = WX.sample(c.pointAtMile, mile, t.miles, this.mph(), Date.now(), { hours: 7 });
                 await WX.fetchForecast(pts);
                 const alerts = await WX.fetchAlerts(pts);
                 // the corridor: 3 towns behind, the car, 3 towns ahead, from 2 hours ago to 4+ hours ahead
                 const cd = c.corridor();
+                if (over && over.here) cd.here = over.here;
                 const cor = WX.corridorPick(cd.places, mile, cd.here);
                 await WX.fetchSeries(cor);
                 this.last = { pts, alerts, hz: WX.hazards(pts, alerts), cor, fr: WX.fronts(cor, mile, this.mph(), Date.now()), at: Date.now(), mile };
@@ -645,6 +865,26 @@ if (typeof window !== 'undefined') {
                 if (spoke) c.speak();
             }
         },
+        // "Tell me the weather": fresh weather around `over` ({ mile, here }), then a spoken briefing.
+        // Claude writes it when the sheet's backend has a key; otherwise the app's own wording.
+        async briefing(over) {
+            const c = this.ctx;
+            while (this.busy) await new Promise((r) => setTimeout(r, 200));
+            await this.refresh(true, over);
+            const L = this.last;
+            if (!L || this.error) return null;
+            const now = Date.now(), mph = this.mph();
+            const en = WX.brief(L, now, mph, 'en', c.nameAt);
+            let text = LANG === 'te' ? WX.brief(L, now, mph, 'te', c.nameAt) : en, source = 'app';
+            if (c.writeBrief) {
+                try {
+                    const t = await Promise.race([c.writeBrief(WX.facts(L, now, mph, c.nameAt), LANG), new Promise((r) => setTimeout(() => r(''), 15000))]);
+                    if (t && t.length > 40) { text = String(t).trim(); source = 'claude'; }
+                } catch (e) { /* no backend or no key: the app's own wording */ }
+            }
+            return { text, en: LANG === 'te' || source !== 'claude' ? en : text, source };
+        },
+
         // Towns across, hours down: 2 hours ago, now, +2 h, +4 h. The car's column is highlighted.
         renderGrid(cor, now) {
             const g = document.getElementById('wxCorridor');

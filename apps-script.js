@@ -50,6 +50,7 @@ function doPost(e) {
       case 'saveTrip': return withLock(() => saveTrip(p));
       case 'deleteTrip': return withLock(() => deleteTrip(p.tripId));
       case 'narrate': return narrate(p);
+      case 'wxbrief': return wxBrief(p);
       case 'saveNotes': return withLock(() => saveNotes(p.tripId, p.notes || {}));
       case 'progress': return withLock(() => progress(p));
       default: return { success: false, error: 'Unknown action' };
@@ -341,6 +342,51 @@ function writeNotes(ctx, places) {
   const out = {};
   (parsed.notes || []).forEach(n => { if (n.id && n.note) out[String(n.id)] = String(n.note).trim(); });
   return out;
+}
+
+// "Tell me the weather ahead": the phone sends the weather facts around the car, Claude says them like a person would
+const WX_SYSTEM = [
+  'You are Miles, a friendly road-trip guide riding along with a family. Someone just tapped "Tell me the weather".',
+  'Turn the weather facts into what you would say out loud to them, like a friend who just checked the radar.',
+  '- 60 to 110 words. Short, simple sentences and contractions. Everyday words. It will be read by a text-to-speech voice,',
+  '  so no lists, headings, symbols, emoji or abbreviations: say "degrees", "miles an hour", "around 2:30", "noon".',
+  '- Lead with how the weather is changing around us: what it is like right here and how it changed lately, what the towns',
+  '  behind and ahead are seeing, and where the weather is heading (rain moving toward us, when we drive into it or out of it).',
+  '  Then anything later on the route. End with any warning and one calm, practical tip.',
+  '- Use only the facts given. Never invent weather, towns, times or numbers. Round numbers. Skip what is unremarkable;',
+  '  if nothing much changes, say so in one sentence.',
+  '- Speak as "we" and "us". Never ask the driver to look at the screen or at anything. No greeting, no sign-off name.'
+].join('\n');
+
+function wxBrief(p) {
+  if (!apiKey()) return { success: false, error: 'NO_API_KEY' };
+  const te = p.lang === 'te';
+  const user = (te ? 'Write it in natural, spoken Telugu (Telugu script). Keep town names in English letters.\n'
+    : 'Write it in plain spoken English.\n') + 'Weather facts:\n' + JSON.stringify(p.facts || {}).slice(0, 12000);
+  const res = UrlFetchApp.fetch('https://api.anthropic.com/v1/messages', {
+    method: 'post',
+    contentType: 'application/json',
+    muteHttpExceptions: true,
+    headers: {
+      'x-api-key': apiKey(),
+      'anthropic-version': '2026-10-21',
+      'anthropic-beta': 'server-side-fallback-2026-07-01'
+    },
+    payload: JSON.stringify({
+      model: MODEL,
+      max_tokens: 1500,
+      system: WX_SYSTEM,
+      output_config: { effort: 'low' },
+      fallbacks: 'default',
+      messages: [{ role: 'user', content: user }]
+    })
+  });
+  const code = res.getResponseCode();
+  const body = JSON.parse(res.getContentText() || '{}');
+  if (code !== 200) return { success: false, error: 'Claude API ' + code };
+  if (body.stop_reason === 'refusal') return { success: false, error: 'declined' };
+  const text = (body.content || []).filter(b => b.type === 'text').map(b => b.text).join('').trim();
+  return { success: true, text: text };
 }
 
 // Trip progress from the phone: status, how far along, and which places were just played
