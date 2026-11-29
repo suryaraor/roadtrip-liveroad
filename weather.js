@@ -418,7 +418,15 @@
             const b = sxy / sxx, a = my - b * mx;
             const r2 = syy ? (sxy * sxy) / (sxx * syy) : 1;
             const trail = pts.slice().sort((p, q) => p.t - q.t).map((x) => ({ name: x.p.name, mile: x.p.mile, t: x.t, here: x.p.side === 'here' }));
-            if (syy / n < 0.3 || Math.abs(b) < 1 / 150) { out.push({ ev, wide: true, t: trail[0].t, trail }); return; }
+            if (syy / n < 0.3 || Math.abs(b) < 1 / 150) {
+                // something that happens everywhere at once is only news if it's still to come
+                // (and clearing skies only if the car is in the rain now)
+                const hn = here && at(here, nowMs);
+                if (trail[0].t > nowMs - 30 * 60e3 && (ev !== 'dry' || (hn && WET.has(hn.cond)))) out.push({ ev, wide: true, t: trail[0].t, trail });
+                return;
+            }
+            // a band that has already passed every town is history
+            if (trail[trail.length - 1].t < nowMs - 30 * 60e3) return;
             if (r2 < 0.5) return;
             const speed = 1 / Math.abs(b);
             if (speed < 4) return;
@@ -710,7 +718,8 @@ if (typeof window !== 'undefined') {
                 cell.className = `wx-cell ${p.cond}${L.hz.some((h) => h.level === 'high' && Math.abs(h.mile - p.mile) < 1) ? ' bad' : ''}`;
                 const tm = document.createElement('span');
                 tm.className = 'wx-time';
-                tm.textContent = i === 0 ? (LANG === 'te' ? 'ఇప్పుడు' : 'Now') : new Date(p.eta).toLocaleTimeString([], { hour: 'numeric' });
+                const r = new Date(Math.round(p.eta / 1800e3) * 1800e3);
+                tm.textContent = i === 0 ? (LANG === 'te' ? 'ఇప్పుడు' : 'Now') : r.toLocaleTimeString([], { hour: 'numeric', minute: r.getMinutes() ? '2-digit' : undefined });
                 const ic = icon(WX.COND_ICON[p.cond] || 'cloud');
                 const tp = document.createElement('strong');
                 tp.textContent = p.wx.temp === null ? '–' : `${Math.round(p.wx.temp)}°`;
