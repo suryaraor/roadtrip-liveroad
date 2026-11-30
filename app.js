@@ -768,11 +768,14 @@ function renderDriveStatus() {
         pl.appendChild(r);
     });
     drawProgress();
-    const nextStop = renderNextBar(included(), D.mile, isDone, kindInfo);
-    D.nextStop = nextStop;
     syncTiles();
+    refitDrive();
+}
+
+// The map frames the car and the open tile's stop
+function refitDrive() {
     const m = S.maps.driveMap;
-    if (m && m._line) MapView.apply(m, D.pos || (D.mile > 0 ? pointAt(D.route, D.mile * M_PER_MI) : null), nextStop, m._line.getBounds());
+    if (m && m._line) MapView.apply(m, D.pos || (D.mile > 0 ? pointAt(D.route, D.mile * M_PER_MI) : null), StopTiles.focused, m._line.getBounds());
 }
 
 function isDone(p) { return D.done.has(p.id) || p.mile < D.mile - 1; }
@@ -1006,6 +1009,7 @@ function playRoadwork(it) {
 function playPlace(p, replay) {
     const n = noteFor(p);
     D.current = p;
+    D.playing = p;
     showNow(p, n.text);
     if (!replay && !D.demo) pushProgress({ nowPlaying: p.id });
     Voice.tell(n, () => {
@@ -1025,7 +1029,8 @@ function showNow(p, text) {
     const isPlace = !['intro', 'weather', 'roadwork'].includes(p.kind);
     $('nowCard').classList.remove('idle');
     $('nowCard').style.setProperty('--kind', k.color);
-    setTiles(true);
+    // a stop's story shows in its tile; weather and road-work news show here
+    $('nowCard').classList.toggle('folded', isPlace);
     $('nowLabel').textContent = p.kind === 'intro' ? T('guide') : p.kind === 'weather' ? T('wxHead') : `${kindName(p.kind, k.one)}${p.mile !== undefined ? ` · ${T('mile', { m: miles(p.mile) })}` : ''}`;
     $('nowName').textContent = p.name;
     $('nowText').textContent = text;
@@ -1035,17 +1040,24 @@ function showNow(p, text) {
     ic.appendChild(icon(isPlace ? topicIcon(p, k.icon) : k.icon));
 }
 
-// The guide is quiet: fold the "now" tile, open the next stop's
-function syncTiles() { setTiles(!!D.current || Voice.speaking); }
+// The stop tiles follow the guide: the stop being told opens; when the guide is quiet the next one does
+function syncTiles() {
+    if (!Voice.speaking && !D.current) $('nowCard').classList.add('folded');
+    StopTiles.render();
+}
 
-// "Play now" on the next stop's tile: hear it before getting there (on a drive it then counts as heard)
-function playNext() {
-    const p = D.nextStop;
-    if (!p || D.current) return;
+function tilePlaying() {
+    const p = D.playing;
+    return p && Voice.speaking && D.trip && D.trip.places.includes(p) ? p : null;
+}
+
+// Play on a tile: hear that stop now (a stop ahead then counts as heard, so it won't repeat when we get there)
+function playTile(p) {
     Voice.unlock();
     if (Voice.muted) { Voice.muted = false; renderStartBtn(); }
+    if (D.current || Voice.speaking) { Voice.stop(); D.current = null; }
     D.queue = D.queue.filter((q) => q !== p);
-    playPlace(p, !D.running);
+    playPlace(p, !D.running || isDone(p));
 }
 
 function markPlayed(p) {
@@ -1270,7 +1282,10 @@ function init() {
     $('rwRefresh').onclick = () => Roadwork.refresh();
     $('wxSpeak').onclick = weatherBriefing;
     $('wxSpeak2').onclick = weatherBriefing;
-    $('nextPlay').onclick = playNext;
+    StopTiles.init({
+        places: included, mile: () => D.mile, playing: tilePlaying, look: kindInfo,
+        map: () => S.maps.driveMap, onPlay: playTile, refit: refitDrive
+    });
 
     // Coming back to the app (screen on, tab switched back, signal back): re-take the screen lock, check GPS, and report in now
     const resume = () => {

@@ -183,10 +183,8 @@ function render() {
         $('nowName').textContent = status === 'done' ? T('wFinished') : status === 'active' && fresh ? T('onRoad') : status === 'active' ? T('wParked') : T('wWaiting');
     }
 
-    const nextStop = renderNextBar(W.places, m, wDone, (kd) => { const x = wk(kd); return { icon: x[1], color: x[2], one: x[0] }; });
-    W.nextStop = nextStop;
-    setTiles(!!currentPlace() || Voice.speaking);
-    drawWatchMap(nextStop);
+    StopTiles.render();
+    drawWatchMap(StopTiles.focused);
     const up = $('upNext');
     up.innerHTML = '';
     const next = W.places.filter((p) => !wDone(p)).slice(0, 6);
@@ -311,7 +309,7 @@ function speakPlace(p, fromStart) {
     const n = Object.assign({}, noteFor(p));
     const at = Date.parse(W.live['Now Playing At']);
     if (!fromStart && String(W.live['Now Playing'] || '') === p.id && isFinite(at)) n.offset = Math.max(0, (sheetNow() - at) / 1000);
-    Voice.tell(n);
+    Voice.tell(n, () => { try { render(); } catch (e) { /* drawing only */ } });
 }
 
 // The next stops' clips, ready before the car gets there
@@ -365,7 +363,13 @@ async function initWatch() {
         renderListen();
     };
     $('muteBtn').onclick = () => { Voice.muted = !Voice.muted; if (Voice.muted) Voice.stop(); renderListen(); };
-    $('nextPlay').onclick = () => { const p = W.nextStop; if (p) { Voice.unlock(); Voice.muted = false; showPlace(p); setTiles(true); speakPlace(p, true); } };
+    StopTiles.init({
+        places: () => W.places, mile: carMile, look: (kd) => { const x = wk(kd); return { icon: x[1], color: x[2], one: x[0] }; },
+        // what this phone is playing, else what the car's guide is telling
+        playing: () => (Voice.speaking && W.spoken ? placeById(W.spoken) : null) || currentPlace(),
+        map: () => W.map, refit: () => drawWatchMap(StopTiles.focused),
+        onPlay: (p) => { Voice.unlock(); Voice.muted = false; showPlace(p); speakPlace(p, true); renderListen(); render(); }
+    });
     $('replayBtn').onclick = () => { const p = W.shown && placeById(W.shown); if (p) { Voice.unlock(); speakPlace(p, true); } };
     document.addEventListener('visibilitychange', wakeUp);
     window.addEventListener('pageshow', wakeUp);
