@@ -128,7 +128,7 @@ let AUDIO = { en: {}, te: {} };
 let AUDIO_BASE = '';   // '../' on the /watch page, so clip URLs point at the app's audio/ folder
 // Where the clips themselves are served from: the R2 bucket behind audio.suryarao.in (tools/r2.py), same audio/<lang>/<id>.mp3
 // paths. Empty = this site's own audio/ folder. The index.json files that list the clips always stay with the site.
-const AUDIO_HOST = 'https://pub-a7bf26961d4347d4b19c5c7558b5675d.r2.dev/';   // temporary r2.dev address until audio.suryarao.in is set up
+const AUDIO_HOST = 'https://audio.suryarao.in/';
 // a few words per stop for the "Next stop" bar: { id: { en, te } } (HIGHLIGHTS, above)
 
 // Map view switch (button on the map): "next" = zoomed in on the car and the next stop, kept in view as we drive;
