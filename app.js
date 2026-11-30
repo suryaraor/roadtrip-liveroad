@@ -1193,23 +1193,49 @@ async function reroute(pos) {
 }
 
 // Slower part, in the background: towns, rivers and sights along the new stretch of road
-async function addPlacesOnNewRoad(t, coords, startMi) {
+async function addPlacesOnNewRoad(t, coords, startMi, loud) {
     try {
         const found = await placesAlong(routeFromCoords(coords));
+        if (found.missedMiles > 5 && !found.length) throw new Error('map servers busy');
         const have = new Set(t.places.map((p) => p.id));
         const names = new Set(t.places.map((p) => `${p.kind}:${String(p.name).toLowerCase()}`));
         const fresh = found.filter((p) => !have.has(p.id) && !names.has(`${p.kind}:${p.name.toLowerCase()}`));
-        if (!fresh.length || D.trip !== t) return;
+        if (!fresh.length || D.trip !== t) { if (loud) showToast(T('townsNone')); return 0; }
         fresh.forEach((p) => { p.mile += startMi; });
         await addSummaries(fresh);
         curate(fresh);
         t.places = t.places.concat(fresh).sort((a, b) => a.mile - b.mile);
         saveLocal();
         if (D.trip === t) renderDrive();
-        await pushTrip(t);
+        pushTrip(t).catch(() => {}); // saved on this phone either way; the sheet catches up on the next save
         const towns = fresh.filter((p) => p.include && (p.kind === 'city' || p.kind === 'town')).length;
         showToast(T('newStops', { n: fresh.filter((p) => p.include).length, k: towns }));
-    } catch (e) { /* the moved stops still work; new ones are a bonus */ }
+        return fresh.length;
+    } catch (e) {
+        // the moved stops still work; new ones are a bonus. Busy map servers: try once more a bit later
+        if (loud) showToast(T('townsFail'));
+        else if (!t._townsRetry) { t._townsRetry = true; setTimeout(() => { if (D.trip === t) addPlacesOnNewRoad(t, coords, startMi); }, 120000); }
+        return -1;
+    }
+}
+
+// "Update towns": look again for towns and sights along the rest of the road (after a detour or new destination)
+async function updateTowns() {
+    const t = D.trip;
+    if (!t || !D.route || D.townsBusy) return;
+    D.townsBusy = true;
+    $('townsBtn').disabled = true;
+    showToast(T('townsLooking'));
+    try {
+        const from = Math.max(0, D.mile - 1) * M_PER_MI;
+        const i0 = Math.max(0, D.route.cum.findIndex((d) => d >= from));
+        const coords = D.route.coords.slice(i0);
+        if (coords.length < 2) { showToast(T('townsNone')); return; }
+        await addPlacesOnNewRoad(t, coords, D.route.cum[i0] / M_PER_MI, true);
+    } finally {
+        D.townsBusy = false;
+        $('townsBtn').disabled = false;
+    }
 }
 
 function prefetchNotes() {
@@ -1311,6 +1337,7 @@ function init() {
     $('wxSpeak').onclick = weatherBriefing;
     $('wxSpeak2').onclick = weatherBriefing;
     $('destBtn').onclick = openDestPanel;
+    $('townsBtn').onclick = updateTowns;
     $('destCancel').onclick = () => show('destPanel', false);
     $('destGo').onclick = changeDestination;
     StopTiles.init({
