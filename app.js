@@ -869,7 +869,7 @@ function startHeartbeat() {
     clearInterval(D.beat);
     D.beat = setInterval(() => {
         if (!D.running) { clearInterval(D.beat); return; }
-        if (!D.demo && Date.now() - D.lastPush > 25000) pushProgress({});
+        if (!D.demo && Date.now() - D.lastPush > 15000) pushProgress({});
         if (!D.demo && D.watchId !== null && D.lastFix && Date.now() - D.lastFix > 60000) startGps();
         keepAwake();
     }, 20000);
@@ -955,8 +955,8 @@ function onFix(lat, lng, accuracy, speed) {
     if (!D.demo) Roadwork.onMove(D.mile);
     if (Math.abs(D.mile - (D.rwMile === undefined ? -9 : D.rwMile)) > 0.5) { D.rwMile = D.mile; Roadwork.render(); }
     pump();
-    // Every 30 s, so anyone on the /watch link sees the car move
-    if (!D.demo && Date.now() - D.lastPush > 30000) pushProgress({});
+    // Every 15 s, so anyone on the /watch link sees the car move
+    if (!D.demo && Date.now() - D.lastPush > 15000) pushProgress({});
 }
 
 // Picks the next stop to talk about: the most interesting one that's still close
@@ -1253,7 +1253,8 @@ function init() {
 
     // Coming back to the app (screen on, tab switched back, signal back): re-take the screen lock, check GPS, and report in now
     const resume = () => {
-        if (document.visibilityState !== 'visible') return;
+        // going to the background (screen off, another app): send the latest spot now, before the phone pauses the page
+        if (document.visibilityState !== 'visible') { if (D.running && !D.demo) pushProgress({}); return; }
         if ('speechSynthesis' in window) speechSynthesis.resume();
         if (!D.running) return;
         keepAwake();
@@ -1262,6 +1263,7 @@ function init() {
         pushProgress({});
     };
     document.addEventListener('visibilitychange', resume);
+    window.addEventListener('pagehide', () => { if (D.running && !D.demo) pushProgress({}); });
     window.addEventListener('pageshow', resume);
     window.addEventListener('online', resume);
 

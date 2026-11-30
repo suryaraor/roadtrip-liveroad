@@ -10,13 +10,39 @@ const W_KINDS = {
 };
 const wk = (k) => W_KINDS[k] || W_KINDS.attraction;
 const FRESH_MS = 4 * 60 * 1000;   // a note counts as "playing now" for this long after the car starts it
-const POLL_MS = 15000;
+const POLL_MS = 10000;
+const LISTEN_POLL_MS = 4000;      // while someone listens along, so the guide starts within a few seconds of the car's
 const FULL_POLL_MS = 60000;       // when the sheet's script hasn't been updated yet (no "live" action)
 
 const W = {
     id: '', trip: null, route: null, places: [], played: {}, live: {}, map: null, marker: null,
-    listening: false, shown: null, spoken: null, full: false, timer: null
+    listening: false, shown: null, spoken: null, full: false, timer: null,
+    skew: 0,      // the sheet's clock minus this phone's clock
+    track: []     // the car's recent reports { t, m }, for its speed
 };
+const sheetNow = () => Date.now() + W.skew;
+
+// Each new report from the car: remember it, to work out its speed
+function noteReport() {
+    const t = Date.parse(W.live['Last Seen At']), m = Number(W.live['Last Mile']);
+    if (!isFinite(t) || !isFinite(m)) return;
+    const last = W.track[W.track.length - 1];
+    if (last && last.t === t) return;
+    if (last && m < last.m - 0.5) W.track = []; // a new road: start over
+    W.track.push({ t, m });
+    W.track = W.track.filter((x) => t - x.t < 6 * 60000);
+}
+// mph over the last few minutes of reports (0 when stopped or unknown)
+function carSpeed() {
+    const tr = W.track;
+    if (tr.length < 2) return 0;
+    const a = tr[0], b = tr[tr.length - 1];
+    const hrs = (b.t - a.t) / 3600e3;
+    if (hrs < 0.008) return 0;
+    const v = (b.m - a.m) / hrs;
+    return v > 5 && v < 95 ? v : 0;
+}
+const sinceReport = () => sheetNow() - (Date.parse(W.live['Last Seen At']) || 0);
 
 function wPlaces(rows) {
     return rows.sort((a, b) => Number(a['Order']) - Number(b['Order'])).map((x) => ({
@@ -66,6 +92,7 @@ async function poll() {
                 const res = await api({ action: 'live', tripId: W.id });
                 W.live = res.trip;
                 W.played = res.played || {};
+                if (res.now) W.skew = Date.parse(res.now) - Date.now();
             } catch (e) {
                 if (!/Unknown action/.test(e.message)) throw e;
                 W.full = true;  // older sheet script: fall back to the full read
@@ -81,11 +108,12 @@ async function poll() {
     }
     W.busy = false;
     try {
-        if (ok) { showError(''); render(); checkNowPlaying(); }
+        if (ok) { noteReport(); showError(''); render(); checkNowPlaying(); if (W.listening) prefetchClips(); }
         else if (W.fails >= 3 || !navigator.onLine) { $('liveBadge').textContent = T('wOffline'); $('liveBadge').className = 'badge bad'; }
         else { $('liveBadge').textContent = T('wReconnect'); $('liveBadge').className = 'badge warn'; }
     } catch (e) { /* a drawing problem shouldn't stop the updates */ }
-    const wait = ok ? (W.full ? FULL_POLL_MS : POLL_MS) : Math.min(60000, 5000 * 2 ** (W.fails - 1));
+    const active = String(W.live['Status'] || '') === 'active';
+    const wait = ok ? (W.full ? FULL_POLL_MS : W.listening && active ? LISTEN_POLL_MS : POLL_MS) : Math.min(60000, 5000 * 2 ** (W.fails - 1));
     W.timer = setTimeout(poll, wait);
 }
 
@@ -97,9 +125,20 @@ function wakeUp() {
 
 function placeById(id) { return W.places.find((p) => p.id === id); }
 
-function carMile() { return Number(W.live['Last Mile']) || 0; }
+function reportedMile() { return Number(W.live['Last Mile']) || 0; }
+
+// Between reports the car keeps moving: carry it along the road at its recent speed, for up to 5 minutes
+// (never more than 6 miles past the last report, and never past the end of the trip)
+function carMile() {
+    const m = reportedMile(), v = carSpeed(), dt = sinceReport();
+    if (String(W.live['Status'] || '') !== 'active' || !v || !(dt > 0) || dt > 5 * 60000) return m;
+    const total = Number(W.trip && W.trip['Miles']) || Infinity;
+    return Math.min(total, m + Math.min(6, (v * dt) / 3600e3));
+}
+const estimating = () => carMile() - reportedMile() > 0.05;
 
 function carPos() {
+    if (W.route && W.route.coords.length && estimating()) return pointAt(W.route, carMile() * M_PER_MI);
     const lat = Number(W.live['Last Lat']), lng = Number(W.live['Last Lng']);
     if (lat && lng) return [lat, lng];
     return W.route && W.route.coords.length ? pointAt(W.route, carMile() * M_PER_MI) : null;
@@ -131,9 +170,15 @@ function render() {
     const fresh = seen && Date.now() - new Date(seen).getTime() < 10 * 60000;
     const badge = $('liveBadge');
     if (status === 'done') { badge.textContent = T('done'); badge.className = 'badge'; }
-    else if (status === 'active' && fresh) { badge.textContent = `● LIVE · ${agoText(seen)}`; badge.className = 'badge ok'; }
+    else if (status === 'active' && fresh) { badge.textContent = `● LIVE · ${agoText(seen)}`; badge.className = sinceReport() > 2 * 60000 ? 'badge warn' : 'badge ok'; }
     else if (seen) { badge.textContent = T('wSeen', { t: agoText(seen) }); badge.className = 'badge warn'; }
     else { badge.textContent = T('planned'); badge.className = 'badge warn'; }
+    const stale = $('wStale');
+    if (stale) {
+        const mins = Math.round(sinceReport() / 60000);
+        stale.hidden = !(status === 'active' && seen && mins >= 2);
+        stale.textContent = T(estimating() ? 'wStale' : 'wStaleLong', { n: mins });
+    }
     if (!W.shown) {
         $('nowName').textContent = status === 'done' ? T('wFinished') : status === 'active' && fresh ? T('onRoad') : status === 'active' ? T('wParked') : T('wWaiting');
     }
@@ -160,7 +205,7 @@ function render() {
         b.type = 'button';
         b.setAttribute('aria-label', `Play ${p.name}`);
         b.appendChild(icon('play'));
-        b.onclick = () => { Voice.unlock(); showPlace(p); speakPlace(p); };
+        b.onclick = () => { Voice.unlock(); showPlace(p); speakPlace(p, true); };
         r.appendChild(b);
         pl.appendChild(r);
     });
@@ -257,10 +302,19 @@ function showPlace(p) {
     ic.appendChild(icon(k[1]));
 }
 
-function speakPlace(p) {
+// The same recorded clip as the car, joined where the car's guide is now (if it started a few seconds ago)
+function speakPlace(p, fromStart) {
     W.spoken = p.id;
-    const n = noteFor(p);
-    Voice.say(n.text, n.lang, n.en);
+    const n = Object.assign({}, noteFor(p));
+    const at = Date.parse(W.live['Now Playing At']);
+    if (!fromStart && String(W.live['Now Playing'] || '') === p.id && isFinite(at)) n.offset = Math.max(0, (sheetNow() - at) / 1000);
+    Voice.tell(n);
+}
+
+// The next stops' clips, ready before the car gets there
+function prefetchClips() {
+    const m = carMile();
+    Voice.prefetch(W.places.filter((p) => !wDone(p) && p.mile >= m - 1).slice(0, 3).map((p) => noteFor(p).audio));
 }
 
 function renderListen() {
@@ -308,7 +362,7 @@ async function initWatch() {
         renderListen();
     };
     $('muteBtn').onclick = () => { Voice.muted = !Voice.muted; if (Voice.muted) Voice.stop(); renderListen(); };
-    $('replayBtn').onclick = () => { const p = W.shown && placeById(W.shown); if (p) { Voice.unlock(); speakPlace(p); } };
+    $('replayBtn').onclick = () => { const p = W.shown && placeById(W.shown); if (p) { Voice.unlock(); speakPlace(p, true); } };
     document.addEventListener('visibilitychange', wakeUp);
     window.addEventListener('pageshow', wakeUp);
     window.addEventListener('online', () => { W.fails = 0; wakeUp(); });
@@ -320,6 +374,8 @@ async function initWatch() {
         if (!W.lastOk || Date.now() - W.lastOk > every * 2 + 35000) poll();
         else render(); // keeps "LIVE · 2 min ago" ticking between updates
     }, 15000);
+    // between reports, slide the car along the road
+    setInterval(() => { if (W.trip && document.visibilityState === 'visible' && estimating()) { try { render(); } catch (e) { /* drawing only */ } } }, 3000);
 
     await loadTeluguNotes('../');
     try {

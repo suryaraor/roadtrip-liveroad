@@ -32,6 +32,7 @@ const STR = {
         // watch page
         wTitle: 'Riding along', wListen: 'Tap to listen along', wListening: 'Listening along',
         wWaiting: 'Waiting for the car to start...', wSeen: 'Updated {t}', wAgo: '{n} min ago', wJust: 'just now', wOffline: 'offline', wReconnect: 'reconnecting...',
+        wStale: "No update from the car's phone for {n} min. Its screen may be off; the map shows where it should be by now.", wStaleLong: "No update from the car's phone for {n} min. The app there needs to be open with the screen on.",
         wParked: 'The car is not on the road right now.', wFinished: 'They made it! The trip is done.',
         wBadLink: 'This link is missing the trip. Ask the driver to share it again.', wLoading: 'Loading the trip...',
         wOld: 'The guide last spoke about this stop:', wHint: 'Keep this page open to hear the guide at the same time as the car.'
@@ -65,7 +66,7 @@ const STR = {
         copied: 'లింక్ కాపీ అయింది. మీతో పాటు ప్రయాణించాలనుకునే వాళ్లకి పంపండి.',
         wTitle: 'మీతో పాటు ప్రయాణం', wListen: 'వినడానికి ఇక్కడ నొక్కండి', wListening: 'వింటున్నారు',
         wWaiting: 'కారు బయల్దేరడం కోసం ఎదురుచూస్తున్నాం...', wSeen: '{t} అప్‌డేట్ అయింది', wAgo: '{n} నిమిషాల క్రితం',
-        wJust: 'ఇప్పుడే', wOffline: 'కనెక్షన్ లేదు', wReconnect: 'మళ్ళీ కలుపుతున్నాం...', wParked: 'కారు ఇప్పుడు రోడ్డు మీద లేదు.', wFinished: 'చేరుకున్నారు! ప్రయాణం పూర్తయింది.',
+        wJust: 'ఇప్పుడే', wOffline: 'కనెక్షన్ లేదు', wReconnect: 'మళ్ళీ కలుపుతున్నాం...', wParked: 'కారు ఇప్పుడు రోడ్డు మీద లేదు.', wStale: 'కారులోని ఫోన్ నుంచి {n} నిమిషాలుగా అప్‌డేట్ రాలేదు. దాని స్క్రీన్ ఆఫ్ అయి ఉండొచ్చు; ఈపాటికి కారు ఎక్కడ ఉండాలో మ్యాప్ చూపిస్తోంది.', wStaleLong: 'కారులోని ఫోన్ నుంచి {n} నిమిషాలుగా అప్‌డేట్ రాలేదు. అక్కడ యాప్ తెరిచి, స్క్రీన్ ఆన్‌లో ఉంచాలి.', wFinished: 'చేరుకున్నారు! ప్రయాణం పూర్తయింది.',
         wBadLink: 'ఈ లింక్‌లో ట్రిప్ లేదు. డ్రైవర్‌ని మళ్ళీ షేర్ చేయమనండి.', wLoading: 'ట్రిప్ లోడ్ అవుతోంది...',
         wOld: 'గైడ్ చివరిగా మాట్లాడింది ఈ చోటు గురించి:', wHint: 'కారులో ఉన్నవాళ్లతో పాటే గైడ్ మాటలు వినాలంటే ఈ పేజీని తెరిచే ఉంచండి.'
     }
@@ -117,7 +118,9 @@ function kindName(kind, english) {
 let NOTES_EN = {};
 let HIGHLIGHTS = {};
 // Pre-recorded notes (tools/render-voice.py): { en: { placeId: hash }, te: {...} } -> audio/<lang>/<id>.mp3
-let AUDIO = { en: {}, te: {} };   // a few words per stop for the "Next stop" bar: { id: { en, te } }
+let AUDIO = { en: {}, te: {} };
+let AUDIO_BASE = '';   // '../' on the /watch page, so clip URLs point at the app's audio/ folder
+// a few words per stop for the "Next stop" bar: { id: { en, te } } (HIGHLIGHTS, above)
 
 // The bar under the map: next stop, its highlights in a few words, and how far along we are toward it
 // (from the last stop passed to the next one) with the miles still to go.
@@ -232,6 +235,7 @@ const MapView = {
     }
 };
 async function loadTeluguNotes(base) {
+    AUDIO_BASE = base || '';
     const get = async (f) => {
         const r = await fetch(`${base || ''}${f}?t=${Math.floor(Date.now() / 60000)}`, { cache: 'no-store' });
         return r.ok ? r.json() : null;
@@ -275,7 +279,7 @@ function noteFor(p) {
     // a clip counts only while the note is the one it was recorded from (an edited note waits for a new recording)
     const clip = (l) => {
         const c = AUDIO[l] && AUDIO[l][p.id], note = (l === 'te' ? NOTES_TE : NOTES_EN)[p.id];
-        return c && c.h && note && c.n === note.length ? `audio/${l}/${p.id}.mp3?h=${c.h}` : '';
+        return c && c.h && note && c.n === note.length ? `${AUDIO_BASE}audio/${l}/${p.id}.mp3?h=${c.h}` : '';
     };
     const en = NOTES_EN[p.id] || p.note || (typeof templateNote === 'function' ? templateNote(p) : p.name);
     if (LANG !== 'te') return { text: en, lang: 'en', en, audio: NOTES_EN[p.id] ? clip('en') : '' };

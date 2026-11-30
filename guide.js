@@ -161,11 +161,16 @@ const Voice = {
         const c = this.cache[n.audio];
         a.src = c && c !== 'loading' ? c : n.audio;
         a.playbackRate = this.rate || 1;
+        // n.offset (seconds): join part-way, e.g. a rider catching up with the car's guide
+        if (n.offset > 1) {
+            const seek = () => { try { if (!isFinite(a.duration) || n.offset < a.duration - 2) a.currentTime = n.offset; } catch (e) { /* not seekable yet */ } };
+            if (a.readyState >= 1) seek(); else a.addEventListener('loadedmetadata', seek, { once: true });
+        }
         try { a.preservesPitch = true; } catch (e) { /* older browsers */ }
         a.onended = () => end(false);
         a.onerror = () => end(true);
         // no sound starting within 8 s (no signal, blocked): read it with the phone's voice instead
-        this.watchdog = setTimeout(() => { if (a.paused || a.currentTime === 0) { a.pause(); end(true); } }, 8000);
+        this.watchdog = setTimeout(() => { if (a.paused || (a.currentTime === 0 && !(n.offset > 1))) { a.pause(); end(true); } }, 8000);
         a.onplaying = () => {
             clearTimeout(this.watchdog);
             // and if it stalls part-way, give up a little after the clip should have ended
