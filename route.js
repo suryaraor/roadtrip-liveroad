@@ -164,7 +164,8 @@ async function geocode(q) {
     return feats.map((f) => {
         const p = f.properties || {};
         const [lng, lat] = f.geometry.coordinates;
-        const parts = [p.name, p.city && p.city !== p.name ? p.city : '', p.state, p.countrycode === 'US' ? '' : p.country];
+        const street = p.street ? [p.housenumber, p.street].filter(Boolean).join(' ') : '';
+        const parts = [p.name || street, p.city && p.city !== p.name ? p.city : '', p.state, p.countrycode === 'US' ? '' : p.country];
         const label = parts.filter(Boolean).join(', ');
         return { name: p.name || label, label, lat, lng };
     }).filter((x) => x.label && !seen.has(x.label) && seen.add(x.label));

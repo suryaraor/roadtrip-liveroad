@@ -416,3 +416,10 @@ a { color: var(--green); }
 .stop-pulse { display: block; width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--kind); background: color-mix(in srgb, var(--kind) 20%, transparent); animation: stop-pulse 1.4s ease-out infinite; }
 @keyframes stop-pulse { 0% { transform: scale(0.55); opacity: 1; } 100% { transform: scale(1.9); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .stop-pulse { animation: none; } }
+
+/* Change destination, under the trip title */
+#destBtn { margin-top: 4px; padding: 0; }
+.dest-panel { display: flex; flex-direction: column; gap: 10px; margin: 8px 20px 12px; padding: 14px; border-radius: 14px; background: var(--card); border: 2px solid var(--line); }
+.dest-panel .stop-row { position: relative; }
+.dest-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+@media (max-width: 520px) { .dest-panel { margin: 8px 16px 12px; } }

@@ -1115,6 +1115,34 @@ function checkOffRoute(onRoad, pos) {
     if (Date.now() - D.offSince > 60000 && Date.now() - (D.lastReroute || 0) > 180000) reroute(pos);
 }
 
+// New destination mid-trip (e.g. home instead of the city): plan the rest of the road from where the car is now.
+// An optional name ("Home") is what the trip shows and shares, so the street address isn't on the live link.
+function openDestPanel() {
+    D.newDest = null;
+    stopInput($('destRow'), T('destPh'), () => D.newDest, (v) => { D.newDest = v; });
+    $('destName').value = '';
+    $('destName').placeholder = T('destNamePh');
+    show('destPanel', true);
+    const inp = $('destRow').querySelector('input');
+    if (inp) inp.focus();
+}
+
+async function changeDestination() {
+    const t = D.trip;
+    if (!t || D.rerouting) return;
+    const v = D.newDest;
+    if (!v || !isFinite(v.lat)) { showToast(T('destNone')); return; }
+    const name = $('destName').value.trim();
+    const end = { label: name || v.label, lat: v.lat, lng: v.lng };
+    const oldShort = shortName(t.end.label);
+    if (oldShort && t.name.includes(oldShort)) t.name = t.name.replace(oldShort, shortName(end.label));
+    t.end = end;
+    show('destPanel', false);
+    const pos = D.pos || (D.route && D.mile > 0 ? pointAt(D.route, D.mile * M_PER_MI) : [t.start.lat, t.start.lng]);
+    await reroute(pos);
+    renderDrive();
+}
+
 async function reroute(pos) {
     const t = D.trip;
     D.rerouting = true;
@@ -1282,6 +1310,9 @@ function init() {
     $('rwRefresh').onclick = () => Roadwork.refresh();
     $('wxSpeak').onclick = weatherBriefing;
     $('wxSpeak2').onclick = weatherBriefing;
+    $('destBtn').onclick = openDestPanel;
+    $('destCancel').onclick = () => show('destPanel', false);
+    $('destGo').onclick = changeDestination;
     StopTiles.init({
         places: included, mile: () => D.mile, playing: tilePlaying, look: kindInfo,
         map: () => S.maps.driveMap, onPlay: playTile, refit: refitDrive

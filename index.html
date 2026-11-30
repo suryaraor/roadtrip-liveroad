@@ -12,7 +12,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=Trirong:wght@500;600;700&amp;family=Noto+Sans+Telugu:wght@400;600&amp;display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-    <link rel="stylesheet" href="style.css?v=9">
+    <link rel="stylesheet" href="style.css?v=10">
 </head>
 <body>
     <div class="container">
@@ -138,8 +138,18 @@
                     <div>
                         <h2 id="driveTitle"></h2>
                         <p id="driveSub" class="muted"></p>
+                        <button id="destBtn" class="link-btn" type="button" data-i18n="changeDest"><svg class="ic"><use href="#i-flag"/></svg> Change destination</button>
                     </div>
                     <span id="gpsBadge" class="badge" data-i18n="gpsIdle">GPS starts with Start</span>
+                </div>
+                <div id="destPanel" class="dest-panel" style="display: none;">
+                    <div id="destRow" class="stop-row"></div>
+                    <input id="destName" class="text-input" type="text" autocomplete="off" maxlength="40">
+                    <p class="hint" data-i18n="destHint">The road ahead is planned again from where the car is now. Your address stays on your phone and in your trip sheet; riders see only the name.</p>
+                    <div class="dest-actions">
+                        <button id="destGo" class="primary-btn" type="button" data-i18n="destGo">Drive there</button>
+                        <button id="destCancel" class="ghost-btn" type="button" data-i18n="cancel">Cancel</button>
+                    </div>
                 </div>
                 <div class="trip-progress">
                     <div class="bar-track"><span id="driveBar" class="bar-fill"></span></div>
@@ -215,12 +225,12 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
     <script src="icons.js?v=6"></script>
     <script src="common.js?v=1"></script>
-    <script src="route.js?v=3"></script>
+    <script src="route.js?v=4"></script>
     <script src="guide.js?v=6"></script>
-    <script src="i18n.js?v=16"></script>
+    <script src="i18n.js?v=17"></script>
     <script src="tiles.js?v=1"></script>
     <script src="weather.js?v=4"></script>
     <script src="roadwork.js?v=1"></script>
-    <script src="app.js?v=20"></script>
+    <script src="app.js?v=21"></script>
 </body>
 </html>
