@@ -15,7 +15,7 @@ Static web app (HTML/CSS/JS) with a Google Sheet as the backend through a Google
   - **Start:** tap Start the trip and allow location. The screen stays on.
   - **Narration:** as you near each stop, the guide reads its note aloud. Stops ahead get a short lead so the story lands as you pass. When several are close together, villages give way to bigger stories.
   - **Controls:** replay, skip and mute. Up next shows distances, and "Already heard" keeps a list you can replay.
-  - **Mid-route starts:** stops already behind you are skipped quietly. The trip is marked done near the end, and progress (last mile, played stops) is saved to the sheet.
+  - **Mid-route starts:** stops already behind you are skipped quietly. The trip is marked done near the end (or tap **Mark trip as done** on the Drive tab or the trip card; **Mark as not done** undoes it), and progress (last mile, played stops) is saved to the sheet.
   - **Demo drive:** plays the trip without GPS, so you can try it at home.
 - **Weather ahead** (Drive tab, `weather.js`):
   - **How the weather is changing around you (the main idea):** the panel looks at the 3 towns behind the car, the car's own spot and the 3 towns ahead, from 2 hours ago to 4 hours ahead.
