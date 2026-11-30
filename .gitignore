@@ -5,3 +5,4 @@
 # Recordings live in the R2 bucket (tools/r2.py); only their index.json and the upload record are in git
 audio/en/*.mp3
 audio/te/*.mp3
+.wrangler/
