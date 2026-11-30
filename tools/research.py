@@ -1,7 +1,7 @@
 """Gather a research packet for guide notes: more than Wikipedia (see tools/NOTE-STYLE.md, "Research").
 
     python tools/research.py --name "Council Grove, Kansas" --lat 38.66 --lng -96.49 [--wiki "Council Grove, Kansas"]
-    python tools/research.py --batch stops.json [--out packets/]      # [{"id", "name", "lat", "lng", "wikipedia"}]
+    python tools/research.py --batch stops.json [--out packets/]      # [{"id", "name", "lat", "lng", "wikipedia", "state"}]
 
 For each place it collects:
   1. the Wikipedia article (history sections, not demographics or lists);
@@ -110,6 +110,13 @@ async def research(places, miles, n_markers, max_chars):
             wtitle = p.get('wikipedia') or p['name']
             try:
                 title, text, links = wikipedia(wtitle)
+                # A bare title ("Adrian", "Rich Hill") can land on a first name, a person or a disambiguation page:
+                # if the article never mentions the place's state up front, try "<name>, <state>" instead
+                st = p.get('state')
+                if st and ',' not in wtitle and st not in text[:600]:
+                    t2, x2, l2 = wikipedia(f"{short}, {st}")
+                    if x2 and st in x2[:600]:
+                        title, text, links = t2, x2, l2
                 if text:
                     blocks.append((f'https://en.wikipedia.org/wiki/{urllib.parse.quote(title.replace(" ", "_"))}', text))
             except Exception as e:
@@ -161,7 +168,7 @@ def main():
     ap.add_argument('--lat', type=float)
     ap.add_argument('--lng', type=float)
     ap.add_argument('--wiki')
-    ap.add_argument('--batch', help='JSON list of {id, name, lat, lng, wikipedia}')
+    ap.add_argument('--batch', help='JSON list of {id, name, lat, lng, wikipedia, state (full name, optional)}')
     ap.add_argument('--out', help='write one <id>.txt per place into this folder instead of printing')
     ap.add_argument('--miles', type=float, default=1.5, help='HMdb search radius')
     ap.add_argument('--markers', type=int, default=3, help='how many marker texts to fetch in full')
