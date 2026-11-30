@@ -126,6 +126,9 @@ let HIGHLIGHTS = {};
 // Pre-recorded notes (tools/render-voice.py): { en: { placeId: hash }, te: {...} } -> audio/<lang>/<id>.mp3
 let AUDIO = { en: {}, te: {} };
 let AUDIO_BASE = '';   // '../' on the /watch page, so clip URLs point at the app's audio/ folder
+// Where the clips themselves are served from: the R2 bucket behind audio.suryarao.in (tools/r2.py), same audio/<lang>/<id>.mp3
+// paths. Empty = this site's own audio/ folder. The index.json files that list the clips always stay with the site.
+const AUDIO_HOST = 'https://pub-a7bf26961d4347d4b19c5c7558b5675d.r2.dev/';   // temporary r2.dev address until audio.suryarao.in is set up
 // a few words per stop for the "Next stop" bar: { id: { en, te } } (HIGHLIGHTS, above)
 
 // Map view switch (button on the map): "next" = zoomed in on the car and the next stop, kept in view as we drive;
@@ -257,7 +260,7 @@ function noteFor(p) {
     // a clip counts only while the note is the one it was recorded from (an edited note waits for a new recording)
     const clip = (l) => {
         const c = AUDIO[l] && AUDIO[l][p.id], note = (l === 'te' ? NOTES_TE : NOTES_EN)[p.id];
-        return c && c.h && note && c.n === note.length ? `${AUDIO_BASE}audio/${l}/${p.id}.mp3?h=${c.h}` : '';
+        return c && c.h && note && c.n === note.length ? `${AUDIO_HOST || AUDIO_BASE}audio/${l}/${p.id}.mp3?h=${c.h}` : '';
     };
     const en = NOTES_EN[p.id] || p.note || (typeof templateNote === 'function' ? templateNote(p) : p.name);
     if (LANG !== 'te') return { text: en, lang: 'en', en, audio: NOTES_EN[p.id] ? clip('en') : '' };

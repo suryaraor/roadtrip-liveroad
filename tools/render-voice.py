@@ -7,6 +7,7 @@ The app plays audio/<lang>/<place id>.mp3 when it exists and falls back to the p
 
 Needs: pip install piper-tts, and ffmpeg on the PATH. Each clip records the text it was made from
 (audio/<lang>/index.json: hash and note length), so an edited note is re-recorded on the next run and an unchanged one is skipped.
+Then upload the new clips to the R2 bucket the apps play them from: python tools/r2.py sync
 """
 import argparse
 import hashlib
@@ -47,10 +48,10 @@ def record(voice, text, lang, out_mp3):
         wav = Path(tmp) / 'a.wav'
         with wave.open(str(wav), 'wb') as w:
             voice.synthesize_wav(text, w, syn_config=cfg)
-        # speech-tuned mp3: mono, 22 kHz, ~48 kbit/s, level-matched, a breath of silence at both ends
+        # speech-tuned mp3: mono, 22 kHz, ~32 kbit/s (R2 holds every clip; smaller is cheaper and loads faster on the road), level-matched, a breath of silence at both ends
         subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(wav),
                         '-af', 'adelay=150,apad=pad_dur=0.3,loudnorm=I=-16:TP=-1.5:LRA=11',
-                        '-ac', '1', '-ar', '22050', '-c:a', 'libmp3lame', '-b:a', '48k', str(out_mp3)], check=True)
+                        '-ac', '1', '-ar', '22050', '-c:a', 'libmp3lame', '-b:a', '32k', str(out_mp3)], check=True)
 
 
 def main():
