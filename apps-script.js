@@ -8,6 +8,8 @@
 //                      writes simpler notes from Wikipedia itself.
 //   ACCESS_KEY         a passphrase. When set, the page must send the same key (it asks once and
 //                      remembers it in that browser), so a stranger with the link can't read or edit trips.
+//   IDOT_CWZ_KEY       an Illinois DOT work-zone key (free, https://wzad-idot.illinois.gov/cwz/api-key/). Without it
+//                      the road-work panel covers Missouri, Kansas and Indiana but not Illinois.
 
 const TRIPS_SHEET = 'Trips';
 const PLACES_SHEET = 'Places';
@@ -36,6 +38,7 @@ function doGet(e) {
       case 'getData': return getData();
       case 'ping': return { success: true, ai: !!apiKey() };
       case 'live': return live(String(p.tripId || ''));
+      case 'roadwork': return roadwork(p);
       default: return { success: false, error: 'Unknown action' };
     }
   });
@@ -449,4 +452,70 @@ function testGuide() {
   const notes = writeNotes({ trip: 'Test', from: 'Kansas City, MO', to: 'Columbus, OH', via: 'St. Louis' },
     [{ id: 't1', name: 'Boonville', kind: 'town', lat: 38.97, lng: -92.74 }]);
   Logger.log(notes);
+}
+
+// ---------- Road work ahead ----------
+// State DOT work-zone feeds in the federal WZDx format (https://datahub.transportation.gov, "WZDx Feed Registry").
+// The page sends the box around the road still ahead; this returns the work zones inside it, trimmed to what the
+// page needs. Fetched here because MoDOT's feed doesn't allow a browser to read it directly. Cached 10 minutes.
+const WZDX_FEEDS = [
+  { state: 'MO', url: 'https://traveler.modot.org/timconfig/feed/desktop/mo_wzdx.json', box: [35.99, -95.78, 40.62, -89.09] },
+  { state: 'KS', url: 'https://kscars.kandrive.gov/carsapi_v1/api/wzdx', box: [36.99, -102.06, 40.01, -94.58] },
+  { state: 'IN', url: 'https://in.carsprogram.org/carsapi_v1/api/wzdx', box: [37.77, -88.1, 41.77, -84.78] },
+  { state: 'IL', url: 'https://wzad-idot.illinois.gov/cwz/01.00?api_key=', key: 'IDOT_CWZ_KEY', box: [36.97, -91.52, 42.51, -87.49] }
+];
+
+function roadwork(p) {
+  const b = String(p.bbox || '').split(',').map(Number);
+  if (b.length !== 4 || b.some((x) => !isFinite(x))) return { success: false, error: 'bbox=minLat,minLng,maxLat,maxLng' };
+  const cache = CacheService.getScriptCache();
+  const ck = 'rw:' + b.map((x) => x.toFixed(2)).join(',');
+  const hit = cache.get(ck);
+  if (hit) return JSON.parse(hit);
+  const props = PropertiesService.getScriptProperties();
+  const near = WZDX_FEEDS.filter((f) => f.box[0] <= b[2] && f.box[2] >= b[0] && f.box[1] <= b[3] && f.box[3] >= b[1]);
+  const feeds = near.filter((f) => !f.key || props.getProperty(f.key));
+  const resps = feeds.length ? UrlFetchApp.fetchAll(feeds.map((f) => ({
+    url: f.key ? f.url + encodeURIComponent(props.getProperty(f.key)) : f.url,
+    muteHttpExceptions: true, headers: { 'User-Agent': 'roadtrip-liveroad' }
+  }))) : [];
+  const items = [], states = {};
+  resps.forEach((r, i) => {
+    const f = feeds[i];
+    if (r.getResponseCode() !== 200) { states[f.state] = 'error ' + r.getResponseCode(); return; }
+    let d;
+    try { d = JSON.parse(r.getContentText()); } catch (e) { states[f.state] = 'unreadable'; return; }
+    let n = 0;
+    (d.features || []).forEach((ft) => { const it = compactWorkZone(ft, f.state, b); if (it) { items.push(it); n++; } });
+    states[f.state] = n;
+  });
+  const out = { success: true, at: new Date().toISOString(), items, states,
+    noKey: near.filter((f) => f.key && !props.getProperty(f.key)).map((f) => f.state) };
+  const s = JSON.stringify(out);
+  if (s.length < 95000) cache.put(ck, s, 600);
+  return out;
+}
+
+// One feature -> { s, id, road, dir, type, desc, imp, from, to, pts: [[lat, lng], ...] } (at most 12 points)
+function compactWorkZone(ft, state, b) {
+  const g = ft.geometry || {};
+  let c = g.coordinates || [];
+  if (g.type === 'Point') c = [c];
+  else if (g.type === 'MultiLineString' || g.type === 'Polygon') c = [].concat.apply([], c);
+  let pts = c.filter((x) => x && x.length >= 2 && isFinite(x[0]) && isFinite(x[1]))
+    .map((x) => [Math.round(x[1] * 1e5) / 1e5, Math.round(x[0] * 1e5) / 1e5]);
+  if (!pts.length || !pts.some((q) => q[0] >= b[0] && q[0] <= b[2] && q[1] >= b[1] && q[1] <= b[3])) return null;
+  if (pts.length > 12) { const step = (pts.length - 1) / 11; pts = Array.from({ length: 12 }, (_, i) => pts[Math.round(i * step)]); }
+  const p = ft.properties || {};
+  const cd = p.core_details || p;
+  const end = p.end_date ? Date.parse(p.end_date) : 0;
+  if (end && end < Date.now()) return null;
+  return { s: state, id: state + ':' + String(ft.id || p.road_event_id || cd.name || pts[0].join(',')), road: (cd.road_names || []).join(' / '),
+    dir: cd.direction || '', type: cd.event_type || '', desc: String(cd.description || '').slice(0, 200),
+    imp: p.vehicle_impact || '', from: p.start_date || '', to: p.end_date || '', pts };
+}
+
+// Run in the editor to check the feeds: logs how many work zones each state has around I-70 in Missouri
+function testRoadwork() {
+  Logger.log(JSON.stringify(roadwork({ bbox: '38.5,-94.7,39.3,-90.1' }).states));
 }

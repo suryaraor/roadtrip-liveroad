@@ -622,6 +622,7 @@ function openDrive(id) {
     safeSet('rl_driveTrip', id);
     setView('drive');
     Weather.start(wxContext());
+    Roadwork.start(rwContext());
 }
 
 // About half a mile: precise enough for the weather, not an exact spot
@@ -692,6 +693,16 @@ function wxContext() {
     };
 }
 
+// What roadwork.js needs to know about the drive
+function rwContext() {
+    const w = wxContext();
+    return {
+        trip: () => D.trip, route: () => D.route, mile: () => D.mile, running: w.running, nameAt: w.nameAt,
+        remote: () => !!(S.remote && CONFIG.appsScriptUrl), api: (p) => api(p), speak: () => pump(),
+        map: () => S.maps.driveMap
+    };
+}
+
 function renderDrive() {
     const t = D.trip;
     show('driveEmpty', !t);
@@ -707,6 +718,7 @@ function renderDrive() {
     // drawMap fits the whole road a moment later; put the chosen view back after it
     setTimeout(() => { MapView.fitted = ''; renderDriveStatus(); }, 150);
     renderStartBtn();
+    Roadwork.render(); // the map was redrawn: put the work zones back on it
 }
 
 function renderStartBtn() {
@@ -940,6 +952,8 @@ function onFix(lat, lng, accuracy, speed) {
     placeMarker();
     renderDriveStatus();
     if (!D.demo) Weather.onMove(D.mile);
+    if (!D.demo) Roadwork.onMove(D.mile);
+    if (Math.abs(D.mile - (D.rwMile === undefined ? -9 : D.rwMile)) > 0.5) { D.rwMile = D.mile; Roadwork.render(); }
     pump();
     // Every 30 s, so anyone on the /watch link sees the car move
     if (!D.demo && Date.now() - D.lastPush > 30000) pushProgress({});
@@ -950,6 +964,8 @@ function pump() {
     if (D.current || !D.running) return;
     const wx = Weather.take();
     if (wx) { playWeather(wx); return; }
+    const rw = Roadwork.take();
+    if (rw) { playRoadwork(rw); return; }
     if (!D.queue.length) return;
     D.queue = D.queue.filter((p) => D.mile - p.mile < (kindInfo(p.kind).prio >= 4 ? 8 : 4));
     if (!D.queue.length) return;
@@ -965,6 +981,17 @@ function pump() {
 // A spoken weather heads-up goes before the next story
 function playWeather(it) {
     const item = { id: '_wx', name: T(it.brief ? 'wxBriefName' : 'wxAlertName'), kind: 'weather', brief: !!it.brief };
+    D.current = item;
+    showNow(item, it.text);
+    Voice.say(it.text, LANG, it.en, () => {
+        if (D.current === item) D.current = null;
+        setTimeout(pump, 1200);
+    });
+}
+
+// A spoken road-work heads-up also goes before the next story
+function playRoadwork(it) {
+    const item = { id: '_rw', name: Roadwork.name(), kind: 'roadwork', mile: it.mile };
     D.current = item;
     showNow(item, it.text);
     Voice.say(it.text, LANG, it.en, () => {
@@ -989,7 +1016,8 @@ function playPlace(p, replay) {
 
 function showNow(p, text) {
     const k = p.kind === 'intro' ? { one: T('guide'), icon: 'smile', color: '#e07a1f' }
-        : p.kind === 'weather' ? { one: T('wxHead'), icon: p.brief ? 'cloud-sun' : 'triangle-alert', color: p.brief ? '#1d6fa5' : '#b3261e' } : kindInfo(p.kind);
+        : p.kind === 'weather' ? { one: T('wxHead'), icon: p.brief ? 'cloud-sun' : 'triangle-alert', color: p.brief ? '#1d6fa5' : '#b3261e' }
+        : p.kind === 'roadwork' ? { one: Roadwork.name(), icon: 'construction', color: '#e07a1f' } : kindInfo(p.kind);
     $('nowCard').classList.remove('idle');
     $('nowLabel').textContent = p.kind === 'intro' ? T('guide') : p.kind === 'weather' ? T('wxHead') : `${kindName(p.kind, k.one)}${p.mile !== undefined ? ` · ${T('mile', { m: miles(p.mile) })}` : ''}`;
     $('nowName').textContent = p.name;
@@ -1216,9 +1244,10 @@ function init() {
     };
     $('testVoice').onclick = () => { Voice.unlock(); Voice.say(T('test'), LANG, STR.en.test); };
     $('langSelect').value = LANG;
-    $('langSelect').onchange = () => { setLang($('langSelect').value); renderTrips(); if (D.trip) renderDrive(); Weather.render(); };
+    $('langSelect').onchange = () => { setLang($('langSelect').value); renderTrips(); if (D.trip) renderDrive(); Weather.render(); Roadwork.render(); };
     $('shareDrive').onclick = () => { if (D.trip) shareLive(D.trip); };
     $('wxRefresh').onclick = () => Weather.refresh(true);
+    $('rwRefresh').onclick = () => Roadwork.refresh();
     $('wxSpeak').onclick = weatherBriefing;
     $('wxSpeak2').onclick = weatherBriefing;
 

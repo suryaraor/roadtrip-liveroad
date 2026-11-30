@@ -188,6 +188,17 @@
                     <p class="wx-note" data-i18n="wxNote">How the weather is moving across the 3 towns behind and ahead of you, and the forecast for each stretch at the time you get there. Alerts are spoken automatically.</p>
                 </section>
 
+                <section id="rwCard" class="wx-card rw-card" hidden aria-live="polite">
+                    <div class="wx-head">
+                        <h3><svg class="ic"><use href="#i-construction"/></svg> <span data-i18n="rwHead">Road work ahead</span></h3>
+                        <span id="rwUpdated" class="wx-updated"></span>
+                        <button id="rwRefresh" class="round-btn small" type="button" aria-label="Refresh road work"><svg class="ic"><use href="#i-refresh-cw"/></svg></button>
+                    </div>
+                    <p id="rwSummary" class="wx-summary"></p>
+                    <div id="rwList" class="rw-list"></div>
+                    <p class="wx-note"><span data-i18n="rwNote">Work zones from the state transportation departments on the road still ahead, in your direction. Lane and road closures are spoken about 6 miles before.</span> <span id="rwSource"></span></p>
+                </section>
+
                 <div class="mat-actions drive-actions">
                     <button id="startBtn" class="primary-btn big" type="button"><svg class="ic"><use href="#i-play"/></svg> Start the trip</button>
                     <button id="demoBtn" class="ghost-btn" type="button" data-i18n="demo"><svg class="ic"><use href="#i-car"/></svg> Demo drive (no GPS)</button>
@@ -209,12 +220,13 @@
     </div>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-    <script src="icons.js?v=3"></script>
+    <script src="icons.js?v=4"></script>
     <script src="common.js?v=1"></script>
     <script src="route.js?v=3"></script>
     <script src="guide.js?v=5"></script>
-    <script src="i18n.js?v=12"></script>
+    <script src="i18n.js?v=13"></script>
     <script src="weather.js?v=4"></script>
-    <script src="app.js?v=16"></script>
+    <script src="roadwork.js?v=1"></script>
+    <script src="app.js?v=17"></script>
 </body>
 </html>

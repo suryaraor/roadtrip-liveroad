@@ -38,6 +38,13 @@ Static web app (HTML/CSS/JS) with a Google Sheet as the backend through a Google
   - **Language:** Telugu or English, following the language setting.
   - **Sources:** [Open-Meteo](https://open-meteo.com) hourly forecast and [api.weather.gov](https://www.weather.gov/documentation/services-web-api) alerts. No keys needed. Alerts cover the US only.
   - **From the command line:** `node tools/weather-ahead.mjs --from "Indianapolis, IN" --to "Kansas City, MO" [--leave 2026-11-29T14:00] [--lang te] [--json]` prints the same summary, a mile-by-mile table and the hazards.
+- **Road work ahead** (Drive tab, `roadwork.js`): work zones from the state transportation departments on the road still to drive, in your direction of travel.
+  - **Planning:** the panel works before you start. Open a trip on the Drive tab to see every work zone on the way: the mile range, the nearest town, the highway, what's happening (lane closures, road closed, bridge work, a ramp) and how long it lasts. Zones starting in the next 24 hours show their start time.
+  - **On the map:** each zone is a colored stretch of road. Red means road closed, orange means lane closures, and yellow means work nearby with lanes open.
+  - **Spoken heads-up:** about 6 miles before a lane or road closure, the guide says where it is and how long it runs, before the next story, and the phone vibrates. Back-to-back zones are said once as one stretch. Ramps, rest areas, shoulder work and side roads are shown but not spoken.
+  - **Refresh:** every 20 minutes, or with the refresh button.
+  - **Sources:** the states' feeds in the federal [WZDx](https://datahub.transportation.gov) format. Missouri (MoDOT), Kansas (KDOT) and Indiana (INDOT) need no key. Illinois (IDOT) needs a free key from [wzad-idot.illinois.gov](https://wzad-idot.illinois.gov/cwz/api-key/), saved as the `IDOT_CWZ_KEY` script property.
+  - **Backend:** the sheet's backend reads the feeds (`roadwork` action), because MoDOT's feed can't be read directly by a browser. Until the backend is redeployed with this version, the app reads Indiana's feed directly and says that the other states need the backend update. Run `testRoadwork()` in the Apps Script editor to check the feeds.
 - **Recorded voice:** each guide note in `notes-en.json` and `notes-te.json` is pre-recorded with [Piper](https://github.com/rhasspy/piper), an open-source neural voice that runs offline. The voices are `en_US-lessac-high` for English and `te_IN-maya-medium` for Telugu, saved as `audio/<lang>/<place id>.mp3`.
   - **Playback:** the app plays the recording when there is one, and uses the phone's voice for anything else. It downloads the next 5 stops ahead of time, the speed slider still applies, and Telugu plays even on phones with no Telugu voice.
   - **Re-recording:** `pip install piper-tts`, download the `.onnx` voices from [rhasspy/piper-voices](https://huggingface.co/rhasspy/piper-voices), then run `python tools/render-voice.py --voices <folder>`. It only re-records notes that changed. An edited note uses the phone's voice until it's re-recorded.
@@ -82,6 +89,7 @@ To try it locally: `python -m http.server 8765`, then open http://localhost:8765
 - [Overpass API](https://overpass-api.de) for towns and sights from OpenStreetMap.
 - Wikipedia and Wikidata for summaries.
 - OpenStreetMap tiles through [Leaflet](https://leafletjs.com).
+- State DOT work-zone feeds (WZDx) for road work. Illinois needs a free key.
 
 The public Overpass servers can be slow at busy times. The app tries several, two queries at a time, and skips a stretch that keeps failing, then tells you so you can rebuild later.
 
