@@ -3,11 +3,15 @@
     python tools/check-notes.py [--lang en|te|all] [--only <id> ...]
 
 Checks: sentences that run long, too many exact years, more than two exclamation marks,
-the stock "Welcome to..." opening, and direction words that are only true one way.
+the stock "Welcome to..." opening, direction words that are only true one way, and stock travel-brochure phrases.
+
+With --hints it also prints style hints (not counted as issues, so older notes still pass): an inventory opening
+("In Oakland stands..."), a "Today it's..." closing, a list of three or more names, and sentences all the same length.
 """
 import argparse
 import json
 import re
+import statistics
 import sys
 from pathlib import Path
 
@@ -17,6 +21,10 @@ YEAR_EN = re.compile(r'\b(1[6-9]\d\d|20\d\d|(?:sixteen|seventeen|eighteen|ninete
                      r'(?:twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:[ -](?:one|two|three|four|five|six|seven|eight|nine))?|'
                      r'one|two|three|four|five|six|seven|eight|nine))\b', re.I)
 YEAR_TE = re.compile(r'(పదహారు|పదిహేడు|పద్దెనిమిది|పందొమ్మిది|రెండు వేల)\s?వందల?|\b1[6-9]\d\d\b|\b20\d\d\b')
+STOCK = re.compile(r"\b(nestled|rich (?:history|heritage|tapestry)|tapestry|testament to|vibrant|bustling|hidden gem|"
+                   r"boasts?|steeped in|quaint|charming|a must[- ]see|stands? as a|a slice of|step back in time)\b", re.I)
+INVENTORY = re.compile(r"(?:In|On|Near|Along|At) [^.]{0,70}? (?:is|stands|sits|lies|rises)\b")
+NAME_LIST = re.compile(r"(?:[A-Z][\w.'-]+(?: [A-Z][\w.'-]+)*, ){2,}(?:and )?[A-Z][\w.'-]+")
 ONE_WAY = re.compile(r'\b(welcome to (?:illinois|indiana|missouri)|we just crossed|first stop over|just left)\b', re.I)
 
 
@@ -37,6 +45,26 @@ def problems(text, lang):
     m = ONE_WAY.search(text)
     if m:
         out.append(f'only true in one direction: "{m.group(0)}"')
+    m = lang == 'en' and STOCK.search(text)
+    if m:
+        out.append(f'stock phrase: "{m.group(0)}"')
+    return out
+
+
+def hints(text):
+    """Softer style hints for English notes: what makes a note read like an encyclopedia, not a guide."""
+    out = []
+    sents = [s for s in re.split(r'(?<=[.!?])\s+', text.strip()) if s]
+    if INVENTORY.match(text):
+        out.append('opens with an inventory ("In X stands...") - lead with the story instead')
+    if sents and re.match(r"Today,? (?:it|the|they|this|its|it's)\b", sents[-1]):
+        out.append('ends on a "Today it is..." line - close on an image or the road')
+    m = NAME_LIST.search(text)
+    if m:
+        out.append(f'list of names: "{m.group(0)[:60]}" - keep the one that matters')
+    lens = [len(s.split()) for s in sents]
+    if len(lens) >= 4 and statistics.pstdev(lens) < 3:
+        out.append('every sentence is about the same length - vary the rhythm')
     return out
 
 
@@ -45,6 +73,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--lang', default='all')
     ap.add_argument('--only', nargs='*')
+    ap.add_argument('--hints', action='store_true', help='also print style hints (not counted as issues)')
     a = ap.parse_args()
     bad = 0
     for lang in (['en', 'te'] if a.lang == 'all' else [a.lang]):
@@ -55,6 +84,9 @@ def main():
             for p in problems(text, lang):
                 print(f'{lang} {pid}: {p}')
                 bad += 1
+            if a.hints and lang == 'en':
+                for h in hints(text):
+                    print(f'{lang} {pid}: hint: {h}')
     print(f'{bad} issue(s)')
     return 1 if bad else 0
 
