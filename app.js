@@ -231,6 +231,9 @@ function renderTrips() {
             t.places.filter((p) => p.include !== false).forEach((p) => pl.appendChild(placeRow(p, { note: true })));
             body.appendChild(pl);
         }));
+        acts.appendChild(t.status === 'done'
+            ? linkBtn('rotate-ccw', T('reopen'), () => setTripDone(t.id, false))
+            : linkBtn('check', T('markDone'), () => setTripDone(t.id, true)));
         acts.appendChild(linkBtn('trash-2', T('del'), () => deleteTrip(t.id), 'quiet'));
         body.appendChild(acts);
         card.appendChild(body);
@@ -289,6 +292,22 @@ async function deleteTrip(id) {
         try { await apiPost('deleteTrip', { tripId: id }); } catch (e) { /* not in the sheet yet */ }
     }
     showToast(`Deleted "${t.name}". To bring it back, clear "yes" in its Deleted cell in the sheet.`);
+}
+
+// Mark a trip done by hand (e.g. stopped short of the end), or open it again
+async function setTripDone(id, done) {
+    const t = tripById(id);
+    if (!t) return;
+    if (done && D.trip === t && D.running) stopDrive();
+    t.status = done ? 'done' : 'planned';
+    saveLocal();
+    renderTrips();
+    renderHeader();
+    if (D.trip === t) renderStartBtn();
+    showToast(T(done ? 'markedDone' : 'reopened', { t: t.name }));
+    if (S.remote) {
+        try { await apiPost('progress', { tripId: t.id, status: t.status }); } catch (e) { showToast(T('notSaved')); }
+    }
 }
 
 // ---------- Return trip ----------
@@ -732,6 +751,7 @@ function renderStartBtn() {
         b.append(icon('play'), document.createTextNode(` ${D.trip && D.trip.status === 'active' ? T('cont') : T('start')}`));
     }
     $('demoBtn').style.display = D.running ? 'none' : '';
+    $('doneBtn').style.display = D.trip && D.trip.status !== 'done' && !D.demo ? '' : 'none';
     $('muteBtn').innerHTML = '';
     $('muteBtn').appendChild(icon(Voice.muted ? 'volume-x' : 'volume-2'));
 }
@@ -1300,6 +1320,7 @@ function init() {
     $('saveTripBtn').onclick = saveDraft;
     $('startBtn').onclick = () => (D.running ? stopDrive() : startDrive(false));
     $('demoBtn').onclick = () => startDrive(true);
+    $('doneBtn').onclick = () => D.trip && setTripDone(D.trip.id, true);
     $('replayBtn').onclick = () => { if (D.current && D.current.id !== '_intro') playPlace(D.current, true); else if (D.trip) { const last = included().filter((p) => D.done.has(p.id)).pop(); if (last) playPlace(last, true); } };
     $('skipBtn').onclick = () => { const c = D.current; Voice.stop(); if (c && c.id) { if (c.id !== '_intro') markPlayed(c); D.current = null; } setTimeout(pump, 300); };
     $('muteBtn').onclick = () => { Voice.muted = !Voice.muted; if (Voice.muted) Voice.stop(); D.current = null; renderStartBtn(); pump(); };
