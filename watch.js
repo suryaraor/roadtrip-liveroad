@@ -184,6 +184,8 @@ function render() {
     }
 
     const nextStop = renderNextBar(W.places, m, wDone, (kd) => { const x = wk(kd); return { icon: x[1], color: x[2], one: x[0] }; });
+    W.nextStop = nextStop;
+    setTiles(!!currentPlace() || Voice.speaking);
     drawWatchMap(nextStop);
     const up = $('upNext');
     up.innerHTML = '';
@@ -218,7 +220,7 @@ function wRow(p, sub, withNote) {
     const row = el('div', 'place');
     const dot = el('span', 'place-icon');
     dot.style.background = k[2];
-    dot.appendChild(icon(k[1]));
+    dot.appendChild(icon(topicIcon(p, k[1])));
     const info = el('div', 'place-info');
     info.appendChild(el('div', 'place-name', p.name));
     info.appendChild(el('div', 'place-sub', sub));
@@ -293,13 +295,14 @@ function showPlace(p) {
     W.shown = p.id;
     const k = wk(p.kind);
     $('nowCard').classList.remove('idle');
+    $('nowCard').style.setProperty('--kind', k[2]);
     $('nowLabel').textContent = `${kindName(p.kind, k[0])} · ${T('mile', { m: miles(p.mile) })}`;
     $('nowName').textContent = p.name;
     $('nowText').textContent = noteFor(p).text;
     const ic = $('nowIcon');
     ic.innerHTML = '';
     ic.style.background = k[2];
-    ic.appendChild(icon(k[1]));
+    ic.appendChild(icon(topicIcon(p, k[1])));
 }
 
 // The same recorded clip as the car, joined where the car's guide is now (if it started a few seconds ago)
@@ -362,6 +365,7 @@ async function initWatch() {
         renderListen();
     };
     $('muteBtn').onclick = () => { Voice.muted = !Voice.muted; if (Voice.muted) Voice.stop(); renderListen(); };
+    $('nextPlay').onclick = () => { const p = W.nextStop; if (p) { Voice.unlock(); Voice.muted = false; showPlace(p); setTiles(true); speakPlace(p, true); } };
     $('replayBtn').onclick = () => { const p = W.shown && placeById(W.shown); if (p) { Voice.unlock(); speakPlace(p, true); } };
     document.addEventListener('visibilitychange', wakeUp);
     window.addEventListener('pageshow', wakeUp);

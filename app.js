@@ -769,6 +769,8 @@ function renderDriveStatus() {
     });
     drawProgress();
     const nextStop = renderNextBar(included(), D.mile, isDone, kindInfo);
+    D.nextStop = nextStop;
+    syncTiles();
     const m = S.maps.driveMap;
     if (m && m._line) MapView.apply(m, D.pos || (D.mile > 0 ? pointAt(D.route, D.mile * M_PER_MI) : null), nextStop, m._line.getBounds());
 }
@@ -961,6 +963,7 @@ function onFix(lat, lng, accuracy, speed) {
 
 // Picks the next stop to talk about: the most interesting one that's still close
 function pump() {
+    syncTiles();
     if (D.current || !D.running) return;
     const wx = Weather.take();
     if (wx) { playWeather(wx); return; }
@@ -1012,20 +1015,37 @@ function playPlace(p, replay) {
         setTimeout(pump, 1200);
     });
     if (replay && !D.running) setTimeout(() => { if (D.current === p) D.current = null; }, 100);
+    syncTiles();
 }
 
 function showNow(p, text) {
     const k = p.kind === 'intro' ? { one: T('guide'), icon: 'smile', color: '#e07a1f' }
         : p.kind === 'weather' ? { one: T('wxHead'), icon: p.brief ? 'cloud-sun' : 'triangle-alert', color: p.brief ? '#1d6fa5' : '#b3261e' }
         : p.kind === 'roadwork' ? { one: Roadwork.name(), icon: 'construction', color: '#e07a1f' } : kindInfo(p.kind);
+    const isPlace = !['intro', 'weather', 'roadwork'].includes(p.kind);
     $('nowCard').classList.remove('idle');
+    $('nowCard').style.setProperty('--kind', k.color);
+    setTiles(true);
     $('nowLabel').textContent = p.kind === 'intro' ? T('guide') : p.kind === 'weather' ? T('wxHead') : `${kindName(p.kind, k.one)}${p.mile !== undefined ? ` · ${T('mile', { m: miles(p.mile) })}` : ''}`;
     $('nowName').textContent = p.name;
     $('nowText').textContent = text;
     const ic = $('nowIcon');
     ic.innerHTML = '';
     ic.style.background = k.color;
-    ic.appendChild(icon(k.icon));
+    ic.appendChild(icon(isPlace ? topicIcon(p, k.icon) : k.icon));
+}
+
+// The guide is quiet: fold the "now" tile, open the next stop's
+function syncTiles() { setTiles(!!D.current || Voice.speaking); }
+
+// "Play now" on the next stop's tile: hear it before getting there (on a drive it then counts as heard)
+function playNext() {
+    const p = D.nextStop;
+    if (!p || D.current) return;
+    Voice.unlock();
+    if (Voice.muted) { Voice.muted = false; renderStartBtn(); }
+    D.queue = D.queue.filter((q) => q !== p);
+    playPlace(p, !D.running);
 }
 
 function markPlayed(p) {
@@ -1250,6 +1270,7 @@ function init() {
     $('rwRefresh').onclick = () => Roadwork.refresh();
     $('wxSpeak').onclick = weatherBriefing;
     $('wxSpeak2').onclick = weatherBriefing;
+    $('nextPlay').onclick = playNext;
 
     // Coming back to the app (screen on, tab switched back, signal back): re-take the screen lock, check GPS, and report in now
     const resume = () => {

@@ -18,7 +18,7 @@ const STR = {
         noSound: 'No sound? Tap to check', upNext: 'Up next', heard: 'Done', heardOne: 'heard', passed: 'passed', rerouting: 'We left the planned road. Finding the road from here...', rerouted: 'New road from here to {c}: {m} miles. Stops updated.', rerouteFail: "Couldn't plan the new road yet; will try again", newStops: 'Added {n} new stops on this road ({k} towns and cities).', share: 'Share the live drive',
         rwHead: 'Road work ahead', rwNote: 'Work zones from the state transportation departments on the road still ahead, in your direction. Lane and road closures are spoken about 6 miles before.',
         wxHead: 'Weather ahead', wxAlertName: 'Weather heads-up', wxNote: 'How the weather is moving across the 3 towns behind and ahead of you, and the forecast for each stretch at the time you get there. Alerts are spoken automatically.', wxOnWay: 'On your way (at the time you get there)', wxSpeak: 'Tell me the weather ahead', wxBriefing: 'Checking the weather around you...', wxBriefName: 'Weather around us', wxNoBrief: "Couldn't get the weather right now. Try again in a minute.",
-        nextStop: 'Next stop', miLeft: '{m} mi to go', viewAll: 'Whole trip', viewNext: 'Next stop',
+        nextStop: 'Next stop', playNow: 'Play now', playNowHint: 'Hear about it now', nowPlayingLabel: 'Now playing', miLeft: '{m} mi to go', viewAll: 'Whole trip', viewNext: 'Next stop',
         mile: 'Mile {m}', toGo: '{m} mi to {c}', noMore: 'No more stops on this trip.', now: 'right about now',
         inMi: 'in {m} mi', onRoad: 'On the road', done: 'Done', planned: 'Planned', lastSeen: 'Last seen at mile {m}',
         stops: '{n} stops', seeStops: 'See the stops', planBack: 'Plan the drive back', del: 'Delete',
@@ -51,7 +51,7 @@ const STR = {
         share: 'లైవ్ డ్రైవ్ షేర్ చేయండి',
         rwHead: 'ముందు దారిలో రోడ్డు పనులు', rwNote: 'ముందు దారిలో, మీరు వెళ్లే వైపు, రాష్ట్ర రవాణా శాఖలు చెప్పిన రోడ్డు పనులు. లేన్ లేదా రోడ్డు మూసివేత ఉంటే సుమారు 6 మైళ్ల ముందే గైడ్ చెబుతుంది.',
         wxHead: 'ముందు దారిలో వాతావరణం', wxAlertName: 'వాతావరణ హెచ్చరిక', wxNote: 'మీ వెనక 3, ముందు 3 ఊళ్లలో వాతావరణం ఎలా కదులుతోందో, మీరు ఆ దారికి చేరే సమయానికి అక్కడ ఎలా ఉంటుందో ఇక్కడ చూడొచ్చు. హెచ్చరికలు గైడ్ తనంతట తానే చెబుతుంది.', wxOnWay: 'దారిలో (మీరు చేరే సమయానికి)', wxSpeak: 'ముందు దారి వాతావరణం చెప్పు', wxBriefing: 'మీ చుట్టూ వాతావరణం చూస్తోంది...', wxBriefName: 'మన చుట్టూ వాతావరణం', wxNoBrief: 'ఇప్పుడు వాతావరణం అందలేదు. ఒక నిమిషం తర్వాత మళ్ళీ ప్రయత్నించండి.',
-        nextStop: 'తదుపరి ఆగే చోటు', miLeft: 'ఇంకా {m} మైళ్లు', viewAll: 'మొత్తం ప్రయాణం', viewNext: 'తదుపరి చోటు',
+        nextStop: 'తదుపరి ఆగే చోటు', playNow: 'ఇప్పుడే విను', playNowHint: 'ఈ ఊరి గురించి ఇప్పుడే వినండి', nowPlayingLabel: 'ఇప్పుడు వింటున్నది', miLeft: 'ఇంకా {m} మైళ్లు', viewAll: 'మొత్తం ప్రయాణం', viewNext: 'తదుపరి చోటు',
         mile: 'మైలు {m}', toGo: '{c}కి ఇంకా {m} మైళ్లు', noMore: 'ఈ ప్రయాణంలో ఇంకా ఆగే చోట్లు లేవు.', now: 'ఇప్పుడే',
         inMi: '{m} మైళ్లలో', onRoad: 'రోడ్డు మీద', done: 'పూర్తయింది', planned: 'ప్లాన్ చేశారు',
         lastSeen: 'చివరిసారి మైలు {m} దగ్గర', stops: '{n} చోట్లు', seeStops: 'ఆగే చోట్లు చూడండి',
@@ -122,6 +122,46 @@ let AUDIO = { en: {}, te: {} };
 let AUDIO_BASE = '';   // '../' on the /watch page, so clip URLs point at the app's audio/ folder
 // a few words per stop for the "Next stop" bar: { id: { en, te } } (HIGHLIGHTS, above)
 
+// The icon for a stop's story: the topic its English note brings up first (the hook usually names it).
+// Falls back to the icon for its kind (town, river...).
+const TOPIC_ICONS = [
+    ['train-front', /\brail(road|way)s?\b|\btracks\b|\btrains?\b|\bdepot\b/],
+    ['swords', /civil war|\bbattles?\b|\braid(s|ers|ed)?\b|guerrilla|\bsoldiers\b|\barmy\b|\btruce\b/],
+    ['graduation-cap', /\bcolleges?\b|universit|school of journalism|\bstudents\b/],
+    ['grape', /vineyard|\bwine\b|winer/],
+    ['factory', /factor(y|ies)|\bplant\b|manufactur|\bindustr|\bsteel\b|warehouse|silicon/],
+    ['church', /\bchurch|lutheran|catholic|methodist|\bparish\b|minister/],
+    ['anchor', /steamboat|\bbarges?\b|\bport\b|ferry/],
+    ['tornado', /tornado/],
+    ['flame', /\bfire\b|\bburned\b|burnt/],
+    ['plane', /airport|runway|\bplanes?\b/],
+    ['music', /\bmusic|concert|ragtime|rock and roll|theat(er|re)|\bsong\b/],
+    ['book-open', /\bpoem|newspaper|journalism|\bwriters?\b|\bauthor/],
+    ['castle', /archaeolog|ancient|thousand years ago|\bcave\b|pictures on the rocks/],
+    ['landmark', /\bcapital\b|courthouse|county seat|president|nobel/],
+    ['wheat', /\bfarm|wheat|\bcorn\b|tobacco|\bgrain\b|prairie|\bsalt\b/],
+    ['waves', /\briver\b|\bcreek\b|\blake\b|\bsprings?\b/],
+    ['route', /highways?|crossroads|truck stops?|national roads?/],
+    ['mountain', /\bbluffs?\b|\bhills\b|\bridge\b/]
+];
+function topicIcon(p, fallback) {
+    const text = String(NOTES_EN[p.id] || p.note || p.summary || '').toLowerCase();
+    let best = null;
+    TOPIC_ICONS.forEach(([ic, re]) => {
+        const m = re.exec(text);
+        if (m && (!best || m.index < best.at)) best = { ic, at: m.index };
+    });
+    return best ? best.ic : fallback;
+}
+
+// The next stop's tile is opened (its story and a Play button) when the guide is quiet, and folded to one line
+// while the guide is telling something, when the "now" tile opens instead.
+function setTiles(playing) {
+    const now = document.getElementById('nowCard'), bar = document.getElementById('nextBar');
+    if (now) now.classList.toggle('folded', !playing);
+    if (bar) bar.classList.toggle('open', !playing);
+}
+
 // The bar under the map: next stop, its highlights in a few words, and how far along we are toward it
 // (from the last stop passed to the next one) with the miles still to go.
 function renderNextBar(places, mile, isDone, look) {
@@ -141,7 +181,9 @@ function renderNextBar(places, mile, isDone, look) {
     bar.style.setProperty('--kind', k.color);
     const ic = document.getElementById('nextIcon');
     ic.innerHTML = '';
-    ic.appendChild(icon(k.icon));
+    ic.appendChild(icon(topicIcon(next, k.icon)));
+    const txt = document.getElementById('nextText');
+    if (txt && txt.dataset.id !== `${next.id}:${LANG}`) { txt.dataset.id = `${next.id}:${LANG}`; txt.textContent = noteFor(next).text; txt.scrollTop = 0; }
     document.getElementById('nextName').textContent = next.name;
     document.getElementById('nextTag').textContent = h ? (LANG === 'te' ? h.te || h.en : h.en) : kindName(next.kind, k.one);
     document.getElementById('nextMiles').textContent = left <= 0.3 ? T('now') : T('miLeft', { m: miles(left) });
